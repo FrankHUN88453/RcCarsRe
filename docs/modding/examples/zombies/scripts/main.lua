@@ -184,8 +184,14 @@ function onModeLoad(info)
   rc.log(string.format("ZOMBIES: %d attack sound(s)", #attacks))
 end
 
-function onMenu(name)                    -- (the race was left: the game has stopped the sound already)
+-- (the race was left: the game has stopped the sound already) the round is over for this script too: a round left
+-- half way (S.over still false) must not leave its status box over the next, ordinary race
+local C
+function onMenu(name)
   if name ~= "race" and name ~= "pause" and name ~= "results" then ambient = nil end
+  if name ~= "race" and name ~= "pause" and name ~= "results" and name ~= "none" and name ~= "other" then
+    beat, S, C = nil, nil, nil          -- (a menu page: "none" / "other" can come while a race loads or runs)
+  end
 end
 
 -- the AI orders: a zombie chases the nearest survivor it can reach by the road (the game picks it and switches only
@@ -451,6 +457,7 @@ end
 
 function onModeEnd()
   rc.lightBar(nil)
+  if S and not S.over then S = nil end   -- (a round ended without its verdict: nothing of it stays)
 end
 
 function onRaceEnd()
@@ -481,7 +488,7 @@ end
 
 -- ---- the round's own status in place of the racer list: the counts, the time left, the player's role ----
 local function statusHud()
-  if not S or S.over or rc.race().state ~= "racing" then return end
+  if not S or S.over or rc.race().state ~= "racing" or rc.mode.active() ~= ID then return end
   local role = S.out[S.player] and T.out or S.zombie[S.player] and T.zombie or T.survivor
   rc.hudRect(10, 78, 190, 70, 0x90000000)
   rc.hudText(18, 84, fmt(T.status, #survivors(), #zombies()), 0xffffffff, 0.9)
@@ -495,7 +502,7 @@ end
 -- view tilted down, a slight roll and a narrowing field of view; the survivors win: a calm orbit round them. After
 -- the shot a slow drift goes on until the race is left. It can not be skipped (rc.mode.holdEnd): the results page
 -- comes when the shot and the ending's sound are over (at most 30 s). Not in VR (the results come at once there).
-local C                               -- the shot's state, nil when none
+                                      -- C (declared above onMenu): the shot's state, nil when none
 
 local function centre(list)
   local x, y, z, n = 0, 0, 0, 0
@@ -613,7 +620,7 @@ end
 function onFrame(dt)
   statusHud()
   if not C then return end
-  if rc.race().state == "menu" then C = nil return end     -- (the race was left)
+  if rc.race().state == "menu" or rc.mode.active() ~= ID then C = nil return end     -- (the race was left)
   local t = rc.mode.clock() - C.t0
   if rc.setting("testShots", false) then  -- (a test aid: pictures of the end shot at 0, 5, 10 and 15 s)
     for _, at in ipairs({0.2, 5, 10, 15}) do

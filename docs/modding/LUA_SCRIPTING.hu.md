@@ -11,7 +11,7 @@ játék fájljait, egy kivétellel: egy játékmód szkriptje (6. fejezet, API 1
 szabályait (egyelőre egyjátékos módban).
 
 A nyelv a [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT-licenc, lásd
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.18**-as verziójáé.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.19**-as verziójáé.
 
 ## 1. Áttekintés
 
@@ -96,7 +96,7 @@ A `car` az autó sorszáma, 1 .. `rc.race().cars`. A `results` helyezési sorren
 
 | Függvény | Visszaad |
 |---|---|
-| `rc.version` | az API verziója (`"1.18"`) |
+| `rc.version` | az API verziója (`"1.19"`) |
 | `rc.modName` | a mod neve |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = a HUD versenyórája másodpercben (a rajt előtt -1). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (az 1. játékos célba ért), `results` |
 | `rc.checkpoint(n)` | (1.18) a pálya `n`-edik checkpointja (1 = `cp_1`, a rajt-/célvonal; ugyanaz a szám, mint az `onCheckpoint` `index`-e) `{index, name, x, y, z, distance}` táblaként: `name` = a jelölő neve (`"cp_2"`), `x, y, z` = a helye ugyanabban a világkoordinátában, mint az `rc.car` autóié, `distance` = a pálya mentén mért távolság a `cp_1`-től, méterben. `nil` versenyen kívül, vagy ha a pályának nincs ilyen számú checkpointja; a számuk `rc.race().checkpoints`. A `checkpoints = false` játékmódban is megvannak, csak nem használja őket |
@@ -168,6 +168,7 @@ Ezek csak azt változtatják meg, amit a saját géped rajzol. Mindegyiket kikap
 | `rc.weather()` | a verseny időjárása (a Quick race oldal / a hálózati lobbi Időjárás sora): egy szám és a neve: `0, "default"` (a pálya saját időjárása; Quick race-en kívül is), `1, "rain"` (eső), `2, "storm"` (vihar), `3, "fog"` (köd), `4, "night"` (éjszaka) |
 | `rc.carLamps(car, kind, places, size)` | egy autómodell éjszakai lámpái az automatikusak helyett (az első lámpákhoz előbb egy beépített, autónkénti táblázat: a Buggynak és néhány PS2-es autónak nincs; aztán a modell `FAR…` / `…LAMP…` hálói, ezek nélkül a karosszéria doboza): `car` = a modell neve (egy autópéldányé, pl. egy `rc.registerModel`-lel regisztrálté, vagy a modell gyökeréé, pl. `"OVERKILL_MERG"`); `kind` = `"head"` (első), `"tail"` (hátsó), `"roof"` (tető) vagy `"siren"` (1.17: villogó, csak gyorsításkor (boost) világít: villogó narancs izzás és a fénye); `places` = `{{x, y, z}, ...}` az autó saját tengelyeiben, méterben (x jobbra, y fel, z előre, az autó origójától), legfeljebb 12; `{}` = ilyen lámpa nincs; `nil` = újra az automatikusak; `size` = egy lámpa átmérője méterben (elhagyva 0,024). Első és hátsó: 1 vagy 2 helyet úgy használ, ahogy van, többet oldalanként átlagol; tető: minden helyen egy izzás, oldalanként egy fénynyaláb. Az egész játékmenetre szól (a későbbi versenyekre is), a verseny végén nem áll vissza. `false`-t ad, ha már 32 autónak van saját lámpája |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | egy autómodell upgrade-alkatrésze vagy antennája máshová téve, ahogy az alkatrész-szerkesztő (tools\rccars_carparts) a `scripts/lib/carparts.lua`-ba menti: `car` = a modell neve (mint az `rc.carLamps`-nál); `kind` = `"engine"` (a `booster_<level>` rész, a rezonátor), `"booster"` (`compressor_<level>`) vagy `"antenna"` (az `ANTENNA` háló; a `level` nem számít, csak a `move`); `level` = 1 .. 4; `move` = `{x, y, z}` méter, `rotate` = `{x, y, z}` fok (előbb x, aztán y, aztán z), `scale` = szorzó (elhagyva 1), mind az autó saját tengelyeiben, a rész saját helye körül: egy csúcs ide kerül: (v - hely) scale rotate + hely + move. Minden alkalommal érvényesül, amikor az autó összeáll (menük, garázs, verseny); az egész játékmenetre szól. Nincs még: másik hely vagy autó alkatrészének áttétele (a szerkesztő `from`-ja). `false`-t ad, ha már 64 alkatrész van elhelyezve |
+| `rc.carTires(car, texture)` | (API 1.19) egy hozzáadott autómodell gumitextúrája a gumi upgrade szerint, ahogy a játék autói váltják: az 1. szint a `texture` (ami a modellen van), a 2 .. 4. szint a mod `Textures` mappájának `<texture>_2` .. `<texture>_4` fájlja (ha hiányzik: az alatta lévő szint). A `car` a modell neve; a LOD modellek követik |
 
 ### Kontroller-visszajelzés (1.1)
 

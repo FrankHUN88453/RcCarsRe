@@ -10,7 +10,7 @@ Scripts cannot change the race, the cars or the game's files, with one exception
 (chapter 6, API 1.4) runs the rules of its own races (single player, and since API 1.5 network races too).
 
 The language is [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT licence, see
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.18**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.19**.
 
 ## 1. Overview
 
@@ -94,7 +94,7 @@ Define these as global functions. All are optional.
 
 | Function | Returns |
 |---|---|
-| `rc.version` | the API version string (`"1.18"`) |
+| `rc.version` | the API version string (`"1.19"`) |
 | `rc.modName` | the mod's name |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = the HUD's race timer in seconds (-1 before GO). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (player 1 finished), `results` |
 | `rc.checkpoint(n)` | (1.18) the track's checkpoint `n` (1 = `cp_1`, the start/finish line; the same number as `onCheckpoint`'s `index`) as `{index, name, x, y, z, distance}`: `name` = its mark's name (`"cp_2"`), `x, y, z` = its place in the same world coordinates as `rc.car`'s, `distance` = metres along the track from `cp_1`. `nil` outside a race or for a number the track has no checkpoint for; their count is `rc.race().checkpoints`. A game mode with `checkpoints = false` still has them, only unused |
@@ -165,6 +165,7 @@ is left and when the mods are reloaded. When several mods set the same effect, t
 | `rc.weather()` | the race's weather (the Weather row of the Quick race page / the network lobby): a number and its name: `0, "default"` (the track's own weather; also outside a Quick race), `1, "rain"`, `2, "storm"`, `3, "fog"`, `4, "night"` |
 | `rc.carLamps(car, kind, places, size)` | a car model's lamps at night instead of the automatic ones (for the headlights a built-in per-car table first: the Buggy and some PS2 cars have none; then the model's `FAR…` / `…LAMP…` meshes, else its body box): `car` = the model's name (a car instance's, e.g. one registered with `rc.registerModel`, or its model root's, e.g. `"OVERKILL_MERG"`); `kind` = `"head"`, `"tail"`, `"roof"` or `"siren"` (1.17: beacons, lit only while the car boosts: a flashing orange glow and its light); `places` = `{{x, y, z}, ...}` in the car's own metres (x right, y up, z forward, from the car's origin), at most 12; `{}` = no lamps of that kind; `nil` = the automatic ones again; `size` = a lamp's diameter in metres (0.024 when left out). Heads and tails: 1 or 2 places are used as they are, more are averaged per side; roof: a glow at each place, a beam per side. Holds for the whole session (later races too), not reset at the race's end. Returns `false` when 32 cars already have their own lamps |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | a car model's upgrade part or antenna placed elsewhere, as the car parts editor (tools\rccars_carparts) saves it in `scripts/lib/carparts.lua`: `car` = the model's name (as `rc.carLamps`); `kind` = `"engine"` (the `booster_<level>` part, the resonator), `"booster"` (`compressor_<level>`) or `"antenna"` (the `ANTENNA` mesh; `level` ignored, only `move`); `level` = 1 .. 4; `move` = `{x, y, z}` metres, `rotate` = `{x, y, z}` degrees (x, then y, then z), `scale` = a factor (1 when left out), all in the car's own axes about the part's own place: a vertex goes to (v - place) scale rotate + place + move. Applied each time the car is set up (menus, garage, race); holds for the session. Not done: putting another slot's or car's part there (the editor's `from`). Returns `false` when 64 parts are already placed |
+| `rc.carTires(car, texture)` | (API 1.19) an added car model's tyre texture by the tyre upgrade, as the game's cars change theirs: level 1 is `texture` (the one on the model), levels 2 .. 4 are `<texture>_2` .. `<texture>_4` from the mod's `Textures` (a missing one: the level below). `car` is the model's name; its LOD models follow |
 
 ### Gamepad feedback (1.1)
 

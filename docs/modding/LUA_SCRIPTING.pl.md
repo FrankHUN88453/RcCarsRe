@@ -10,7 +10,7 @@ oraz przechowywać własne ustawienia i statystyki. Skrypty nie mogą zmieniać 
 wyjątkiem: skrypt trybu gry (rozdział 6, API 1.4) prowadzi zasady własnych wyścigów (na razie w grze jednoosobowej).
 
 Językiem jest [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, licencja MIT, zob.
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.18**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.19**.
 
 ## 1. Przegląd
 
@@ -93,7 +93,7 @@ Zdefiniuj je jako funkcje globalne. Wszystkie są opcjonalne.
 
 | Funkcja | Zwraca |
 |---|---|
-| `rc.version` | wersja API (`"1.18"`) |
+| `rc.version` | wersja API (`"1.19"`) |
 | `rc.modName` | nazwa moda |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = zegar wyścigu z HUD w sekundach (-1 przed startem). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (gracz 1 dojechał), `results` |
 | `rc.checkpoint(n)` | (1.18) punkt kontrolny `n` trasy (1 = `cp_1`, linia startu/mety; ten sam numer co `index` w `onCheckpoint`) jako `{index, name, x, y, z, distance}`: `name` = nazwa znacznika (`"cp_2"`), `x, y, z` = jego miejsce w tych samych współrzędnych świata co w `rc.car`, `distance` = metry wzdłuż trasy od `cp_1`. `nil` poza wyścigiem lub dla numeru, którego trasa nie ma; ich liczba to `rc.race().checkpoints`. Tryb gry z `checkpoints = false` też je ma, tylko ich nie używa |
@@ -164,6 +164,7 @@ i przeładowanie modów. Gdy kilka modów ustawia ten sam efekt, wygrywa ostatni
 | `rc.weather()` | pogoda wyścigu (wiersz Pogoda na stronie Quick race / w lobby sieciowym): liczba i jej nazwa: `0, "default"` (pogoda samej trasy; także poza Quick race), `1, "rain"` (deszcz), `2, "storm"` (burza), `3, "fog"` (mgła), `4, "night"` (noc) |
 | `rc.carLamps(car, kind, places, size)` | nocne światła modelu auta zamiast automatycznych (dla przednich świateł najpierw wbudowana tabela aut: Buggy i kilka aut z PS2 ich nie mają; potem siatki `FAR…` / `…LAMP…` modelu, bez nich bryła nadwozia): `car` = nazwa modelu (instancji auta, np. zarejestrowanego przez `rc.registerModel`, albo korzenia modelu, np. `"OVERKILL_MERG"`); `kind` = `"head"` (przednie), `"tail"` (tylne), `"roof"` (dachowe) lub `"siren"` (1.17: koguty, świecą tylko podczas przyspieszenia (boost): migająca pomarańczowa poświata i jej światło); `places` = `{{x, y, z}, ...}` w osiach auta, w metrach (x w prawo, y w górę, z do przodu, od początku układu auta), najwyżej 12; `{}` = brak świateł tego rodzaju; `nil` = znów automatyczne; `size` = średnica światła w metrach (domyślnie 0,024). Przednie i tylne: 1 lub 2 miejsca użyte tak, jak są, więcej uśredniane na stronę; dachowe: poświata w każdym miejscu, snop światła na stronę. Obowiązuje przez całą sesję gry (także w kolejnych wyścigach), nie wraca po końcu wyścigu. Zwraca `false`, gdy 32 auta mają już własne światła |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | część ulepszenia lub antena modelu auta przeniesiona gdzie indziej, tak jak edytor części (tools\rccars_carparts) zapisuje to w `scripts/lib/carparts.lua`: `car` = nazwa modelu (jak w `rc.carLamps`); `kind` = `"engine"` (część `booster_<level>`, rezonator), `"booster"` (`compressor_<level>`) lub `"antenna"` (siatka `ANTENNA`; `level` bez znaczenia, tylko `move`); `level` = 1 .. 4; `move` = `{x, y, z}` w metrach, `rotate` = `{x, y, z}` w stopniach (najpierw x, potem y, potem z), `scale` = mnożnik (domyślnie 1), wszystko w osiach auta wokół własnego miejsca części: wierzchołek trafia do (v - miejsce) scale rotate + miejsce + move. Działa za każdym razem, gdy auto jest składane (menu, garaż, wyścig); obowiązuje przez całą sesję. Jeszcze nie: wstawienie części z innego miejsca lub auta (`from` edytora). Zwraca `false`, gdy umieszczono już 64 części |
+| `rc.carTires(car, texture)` | (API 1.19) tekstura opon dodanego modelu auta według ulepszenia opon, tak jak zmieniają ją auta gry: poziom 1 to `texture` (ta na modelu), poziomy 2 .. 4 to `<texture>_2` .. `<texture>_4` z folderu `Textures` moda (brakująca: poziom niżej). `car` to nazwa modelu; modele LOD podążają za nim |
 
 ### Odczucia pada (1.1)
 
