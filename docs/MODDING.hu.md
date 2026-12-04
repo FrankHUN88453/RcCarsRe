@@ -78,6 +78,15 @@ formátumban is adhatja, és az exe átalakítja:
     olvassa, `cubemap_racer.1.csi` .. `.6.csi` (+X, -X, +Y, -Y, +Z, -Z). Egyetlen, mind a hat lapot tartalmazó
     kocka-DDS (`cubemap_racer.dds`) mind a hét fájlt helyettesíti. Ha egyenként cseréled őket, minden lapnak a
     `cubemap_racer.csi` méretével kell egyeznie.
+- **Emissziós textúrák** (csak RcCarsRe): egy 3D-modell `name` textúrája mellé tett `name_emit` (`.png` /
+  `.dds` / `.csi`) éjszakai versenyen (Gyors verseny / hálózati Időjárás: Éjszaka) világítóvá teszi a textúrát. A
+  színe a fény után adódik a felülethez: a fekete semmit sem világít, az élénk szín teljesen. Az autó
+  karosszériájára festett lámpákhoz való: a fényszórókat fehérre vagy sárgára, a hátsó lámpákat pirosra fesd, minden
+  mást feketére.
+  - Egy fájl az autó összes fényezéséhez elég: ha nincs `ps2half2_sk1_emit`, a játék a `ps2half2_sk_emit` nevet is
+    keresi (a név a végéről a számok nélkül).
+  - Saját mérete lehet; a mip szinteket a játék elkészíti. Direct3D 11-gyel és Vulkannal is működik. Nappal nem
+    használja.
 - **Hangok és zene** (a játék `.au` / `.wav` hangeffekteket és `.mp3` zenét kér): a `.au`, `.wav`, `.mp3`, `.ogg`
   bármelyike bármelyik helyett állhat.
   - WAV: PCM 8 / 16 / 24 / 32 bit, float 32 / 64 bit, WAVE_FORMAT_EXTENSIBLE, más WAV-kodekek a Media Foundationön
@@ -108,6 +117,12 @@ mappában nyer). A textúráknak nem kell négyzetesnek vagy kettő hatványána
 16384 texel. Egy textúra legfeljebb 10 mip-szintet kap (a .csi formátum korlátja), ami a méret 1 / 512-éig megy le: a
 mintavételezéshez bőven elég. Memória: egy 4096 x 4096-os textúra betöltés közben kb. 85 MB-ot foglal, és 85 MB
 videomemóriát.
+
+Betöltési sebesség: egy pálya indításakor a modok képeit (PNG, DDS, HDR, EXR) a gép minden logikai processzorán
+egyszerre dekódolja (RcCarsRe.ini `[Graphics] TexThreads=auto`; `1` = egyenként, mint az eredeti; egy szám = annyi
+szálon). A textúrák feltöltése továbbra is egyenként, az eredeti sorrendben történik. Mérés 140 db 4096 x 4096-os
+(PNG) textúrával egy 24 szálas gépen: egy tengerparti verseny textúrái egyenként 18,8 s, auto-val 5,1 s; a főmenüé
+9,5 s helyett 2,5 s.
 
 Amik pixelben tartják a jelentésüket: a betűtípus-lapokat (`Language\...` Smash betűtípusok és a műszerfal
 betűtípusa) a játék rögzített pixelméretű betűcellákra vágja, ezért egy betűtípus-lapnak meg kell tartania az eredeti

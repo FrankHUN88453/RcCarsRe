@@ -10,7 +10,7 @@ Scripts cannot change the race, the cars or the game's files, with one exception
 (chapter 6, API 1.4) runs the rules of its own races (single player, and since API 1.5 network races too).
 
 The language is [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT licence, see
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.14**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.18**.
 
 ## 1. Overview
 
@@ -94,9 +94,10 @@ Define these as global functions. All are optional.
 
 | Function | Returns |
 |---|---|
-| `rc.version` | the API version string (`"1.14"`) |
+| `rc.version` | the API version string (`"1.18"`) |
 | `rc.modName` | the mod's name |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = the HUD's race timer in seconds (-1 before GO). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (player 1 finished), `results` |
+| `rc.checkpoint(n)` | (1.18) the track's checkpoint `n` (1 = `cp_1`, the start/finish line; the same number as `onCheckpoint`'s `index`) as `{index, name, x, y, z, distance}`: `name` = its mark's name (`"cp_2"`), `x, y, z` = its place in the same world coordinates as `rc.car`'s, `distance` = metres along the track from `cp_1`. `nil` outside a race or for a number the track has no checkpoint for; their count is `rc.race().checkpoints`. A game mode with `checkpoints = false` still has them, only unused |
 | `rc.car(i)` | `{index, x, y, z, speed, gear, lap, lapTime, bestLap, raceTime, place, isPlayer, isAi, isGhost, player, finished, name}` or `nil`. `speed` in km/h; `player` = 1 / 2 for a player's car; `raceTime` = the car's time since GO (it stops when the car finishes); (1.8) `airTime` = seconds since a wheel of the car last touched the ground (0 on the ground) and `vy` = its vertical speed in m/s (negative while it falls); both are 0 for the opponents; (1.9) `dir` and `up` = the car's forward and up axes as `{x, y, z}`, `spin` = its angular velocity in rad/s about the world's axes (0 for the opponents) |
 | `rc.player(n)` | the car table of player `n` (1 or 2, default 1), or `nil` |
 | `rc.screen()` | `{w, h, menu, vr, split}`: render size in pixels, the current screen name, VR on, split screen |
@@ -156,6 +157,14 @@ is left and when the mods are reloaded. When several mods set the same effect, t
 | `rc.resetLights()` | the lamps' own light again |
 | `rc.water{color =, alpha =}` | the sea: `color` = `0xRRGGBB` tint, `alpha` 0 .. 1 times its transparency (with `WaterFx=1` the tint also colours the shallow water) |
 | `rc.resetWater()` | the sea's own look again |
+
+### The race's weather and the cars' lamps (1.16)
+
+| Function | Meaning |
+|---|---|
+| `rc.weather()` | the race's weather (the Weather row of the Quick race page / the network lobby): a number and its name: `0, "default"` (the track's own weather; also outside a Quick race), `1, "rain"`, `2, "storm"`, `3, "fog"`, `4, "night"` |
+| `rc.carLamps(car, kind, places, size)` | a car model's lamps at night instead of the automatic ones (for the headlights a built-in per-car table first: the Buggy and some PS2 cars have none; then the model's `FAR…` / `…LAMP…` meshes, else its body box): `car` = the model's name (a car instance's, e.g. one registered with `rc.registerModel`, or its model root's, e.g. `"OVERKILL_MERG"`); `kind` = `"head"`, `"tail"`, `"roof"` or `"siren"` (1.17: beacons, lit only while the car boosts: a flashing orange glow and its light); `places` = `{{x, y, z}, ...}` in the car's own metres (x right, y up, z forward, from the car's origin), at most 12; `{}` = no lamps of that kind; `nil` = the automatic ones again; `size` = a lamp's diameter in metres (0.024 when left out). Heads and tails: 1 or 2 places are used as they are, more are averaged per side; roof: a glow at each place, a beam per side. Holds for the whole session (later races too), not reset at the race's end. Returns `false` when 32 cars already have their own lamps |
+| `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | a car model's upgrade part or antenna placed elsewhere, as the car parts editor (tools\rccars_carparts) saves it in `scripts/lib/carparts.lua`: `car` = the model's name (as `rc.carLamps`); `kind` = `"engine"` (the `booster_<level>` part, the resonator), `"booster"` (`compressor_<level>`) or `"antenna"` (the `ANTENNA` mesh; `level` ignored, only `move`); `level` = 1 .. 4; `move` = `{x, y, z}` metres, `rotate` = `{x, y, z}` degrees (x, then y, then z), `scale` = a factor (1 when left out), all in the car's own axes about the part's own place: a vertex goes to (v - place) scale rotate + place + move. Applied each time the car is set up (menus, garage, race); holds for the session. Not done: putting another slot's or car's part there (the editor's `from`). Returns `false` when 64 parts are already placed |
 
 ### Gamepad feedback (1.1)
 
@@ -219,6 +228,8 @@ rc.options{
 - A loaded mod with options gets an active **Settings** button on the Mods screen. Its page uses the game's own
   menu widgets (switches, sliders, buttons); changes are stored at once and `onOptionChanged(key, value)` runs.
 - `rc.setting(key)` returns the option's value; **Default values** on the page restores the defaults.
+- The page shows 10 options at a time; with more, the game's own scrollbar appears beside them. Scroll with the
+  mouse wheel, the scrollbar, Up / Down past the first or last row, or Page Up / Page Down.
 
 ### Input, pause, HUD and screenshots (1.2)
 
@@ -513,14 +524,16 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 
 - **`rc.registerCar`**: a car with its own chassis. It uses its `base` car's place in the player's profile (it can
   be raced when the player owns the base car), sounds and upgrades; nothing new is saved. Without `physics` /
-  `physicsScale` it drives exactly like the base car.
+  `physicsScale` it drives exactly like the base car. With a `price` (1.15, chapter 6c) it is sold in the garage
+  instead, with upgrades of its own.
 - **`rc.registerBody`**: another body on an existing chassis: `car` is one of the game's cars or an added car's
   `id`. It drives like that car.
 - **`rc.registerSkin`**: one more paint. `car` alone: for that car's own body; `body`: for an added body.
   `texture2` is the second (B) texture of the game's Buggy and Warhammer, whose bodies use two.
 - The Quick race's car chooser lists the game's cars, each followed by its added bodies, then the added cars with
   theirs. The **Skin** row under the preview picks the paint ("-" = the paint of the player's profile). The choices
-  are not saved. The network game, the split screen, the garage and the championship use the game's cars.
+  are not saved. The network game and the split screen use the game's cars; the garage and the championship use
+  the cars and bodies registered with a `price` (1.15, chapter 6c).
 - `file` is a scene database (`.sb`) in the mod with the models `<model>`, `<model>LOD1` .. `<model>LOD3`: the
   whole car (chassis and body), for a body too. The model objects follow the base car's (`WHEEL_FRONT_LEFT`, the
   axles, the `booster_N` / `compressor_N` upgrade parts ...): the game takes the wheels' places from the model.
@@ -530,6 +543,47 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - Jet drive (for a car with jets, like the PS2 game's CCCP): giving `jetForceForward` in `physics` turns it on for that car. It follows the PS2 game's code and works **only in the air** (no wheel touching); on the ground the car drives by its wheels like any other. In the air: the car flies where it points (its sideways drift is taken away within `jetSideDecayTime`), the accelerator pushes it along its level heading with `jetForceForward` (reverse with half of it), steering pushes with `jetForceRotate` at the jet `jetLeverLen` to the side until the turning momentum reaches `jetMaxYawImpulse`, and the car is turned level (heading kept) at up to 160 degrees a second, so it lands on its wheels. The forces are not multiplied by the car's mass. Accepted but not used (the PS2 code read does not use them either): `jetStabYawSpeed`, `jetStabRollSpeed`, `jetStabRollAngle`, `jetRotateMinSpeed`, `jetCoeffSand`, `jetCoeffGrass`; `jetPitchDecayTime` is the old name of `jetSideDecayTime`. `jetGravitySpeed = {..}` with `jetGravity = {..}` (up to six points, speeds in km/h rising) make the car's gravity depend on its speed, as the PS2 car's does (the game's gravity is 10); the car then also jumps higher and further.
 - Sounds (1.7), for `rc.registerCar` and `rc.registerBody`: `sound = "Overkill" | "Buggy" | "Warhammer"` (or 1 .. 3) picks which game car's engine sound set the car uses (default: its base car's); `sounds = {motor_accel1 = "mycar_accel", ...}` plays single sounds from the mod's own files: the key is the game's sound name (the Overkill's names work for every set: `motor_accel1`, `motor_engine`, `motor_idle`, `motor_off`, `motor_reverse`, `motor_decel1` .. `3`, `motor_accel1_ws`, `motor_engine_ws`, `motor_decel1_ws`, `Motor_flying2`, `Motor_flying_end2`, `car_boost`, `car_boost_end`, `car_flying`, `car_landing`, `car_break`, `car_cdt_*`, `car_surf_*`, `car_hit_*`), the value a file name without extension in the mod's `Sound` folder (`Sound/mycar_accel.wav`). A file that is missing is logged and the game's own sound is played. A body without sound settings sounds as its car. Only the player's car uses them (the opponents share the game's AI sounds). The engine has no pitch change: the game enters `motor_accel1` at 0 / 1.38 / 3.35 / 6.81 s by the speed band, so a replacement should rise in the same way.
 - Each call returns `true`; a car / body of the same `id` is replaced. At most 16 cars, 48 bodies, 96 skins.
+
+## 6c. The garage (1.15)
+
+A car or body registered with a **`price`** is sold in the garage like the game's own cars: the player buys it with
+the profile's cash, buys and fits its booster / engine / tires levels there, cycles its paints with *Next skin* and
+can sell it again (for 90 % of the prices, as the game's garage pays). Its description is shown next to the
+preview.
+
+```lua
+rc.registerBody{id = "mybody", name = {en = "My body", hu = "A karosszériám"}, car = "Overkill",
+                file = "RCCarsDB/mybody.sb", model = "MyBody", skin = "mybody_sk", paints = 3,
+                description = {en = "4WD, heavy load\nChassis: Road Rage RR", hu = "4WD, nagy teherbírás"},
+                price = 1500,                                 -- the garage's price
+                upgrades = {booster = {90}, engine = {225, 590}, tires = {175, 390, 925}},
+                upgradeText = {engine = {"Acceleration: +10%", {en = "Acceleration: +20%", hu = "Gyorsulás: +20%"}}}}
+```
+
+- `price`: the cash it costs (0 .. 100000000). Without `price` the car / body stays as before 1.15: free with its
+  base car, with the base car's upgrades.
+- `upgrades`: the levels the garage sells of each part and their prices, `booster`, `engine` and `tires` each a
+  list of up to three prices (level 1, 2, 3). Fewer prices: only those levels (the page shows the others as *Not
+  available*, "This upgrade can't be installed on this car"); `{}`: none of that part (its tab stays off); a number
+  `n`: `n` levels at the base car's prices; a part not named: the base car's three levels and prices (the game's
+  garage prices the tires at the resonator's table, so does this default).
+- `upgradeText`: the levels' descriptions on the upgrade pages, `booster` / `engine` / `tires` each a list of up to
+  three texts (a string or a language table); a level without one shows the game's own part text. The part's name
+  and picture are the base car's.
+- `description` (1.6, every added car / body may have one) is shown in the garage. Names and texts are UTF-8.
+- An added car or body sold in the garage must be **owned** to race it in the Quick race and in the championship
+  (the Quick race page then says *Unavailable* and its Race button stays off, as for the game's cars). The
+  championship drives it when it is the garage's chosen car. A script's `rc.startRace{car = ...}` may still drive
+  it whether owned or not (with no upgrades when not owned). The ghost race needs no ownership, as for the game's
+  cars.
+- The race takes the upgrades and the paint from the car's / body's own record, never from its base car's.
+- What a profile bought of them is kept apart from the profile's own `.scp` (whose format stays the original
+  game's), in `Saves\ModCars\<profile>.ini`: one `[id]` section with `owned`, `booster`, `engine`, `tires` and
+  `paint`. Only the profile's cash in the `.scp` changes, as with the game's own purchases. Records of a mod that
+  is not loaded are kept, so it is all there again when the mod comes back. A new championship (or a new profile)
+  forgets them; deleting the profile deletes its file.
+- `RcCarsRe.ini` `[Modern]` `ModGarage=0` switches all of it off: then every added car and body is free with its
+  base car again (the records stay in their files).
 
 ## 6b. Main menu entries, starting a race, object hits (1.9)
 
@@ -562,7 +616,7 @@ rc.registerTrack{id = "tutorial", name = {en = "Tutorial", hu = "Oktatópálya"}
   ai = "tutorial_ai.ini"}                -- Scripts/tutorial_ai.ini of the mod: the opponents
 ```
 
-`rc.registerTrack` adds a track of the mod to the Quick race page, after the game's ten (at most 24 added tracks in all; 8 before API 1.14). Everything it names is in the game's own formats, in the mod's folders:
+`rc.registerTrack` adds a track of the mod to the Quick race page, after the game's ten (any number of added tracks since API 1.18; at most 24 before, 8 before API 1.14). Everything it names is in the game's own formats, in the mod's folders:
 
 - `level`: the level database `RCCarsDB/<level>.sb`, built like the game's levels (its `Checkpoints` folder with the marks `cp_1` .. `cp_8`, the `Player` instance, and so on).
 - `picture`: the texture shown when the track is chosen (in the mod's `Textures`). `loading`: the loading screen's big picture; `shots`: up to four more small pictures of the loading screen. What is left out is the `picture`; without `picture` the first game track's pictures are used.
@@ -624,6 +678,9 @@ rc.registerModel("MyCan", "RCCarsDB\\my_props.sb")
 - `photo_mode`: a photo mode (P or the pad's Back / Share / Create): the race paused, the HUD hidden, a free camera, F12 / A for a photo, rc.stats counts them (API 1.2).
 - `zombies`: a game mode (API 1.5): a tag / infection game against the AI or, in a network race, the other
   players; see "Game modes".
+- `zz_optstest`: a Settings page test: 25 options (sliders, switches, choices) on a page longer than the
+  screen (scroll bar, wheel, PgUp / PgDn); it logs every change (`onOptionChanged`) and reads values with
+  `rc.setting`. A starting point for a mod's own options.
 - `custom_track`: a track of your own made in Blender (a flat field, checkpoints, the start, an AI opponent, an HDRI
   sky) and the guide to making one with the RC Cars Track Editor add-on; its README says how to build it.
 

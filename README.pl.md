@@ -54,6 +54,8 @@ zewnętrzne i ich licencje: `THIRD_PARTY_LICENSES.txt` w wydaniu. Oryginalny
   przy wyjściu pad wraca do ustawień domyślnych
 - Podzielony ekran dla dwóch graczy (klawiatura i mysz albo dwa pady), kamera sterowana myszą
 - VR przez OpenXR (SteamVR i inne), status w Discordzie w czterech językach
+- Pogoda w Quick race i wyścigach sieciowych (ustawia ją host): własna pogoda trasy, bezchmurnie, deszcz, burza,
+  mgła albo noc z księżycem, gwiazdami i światłami aut; tekstury emisyjne dla świateł namalowanych na aucie
 
 ## Tryb wieloosobowy
 

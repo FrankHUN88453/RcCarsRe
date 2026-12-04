@@ -75,6 +75,13 @@ another extension, and the exe converts it:
     `cubemap_racer.1.csi` .. `.6.csi` (+X, -X, +Y, -Y, +Z, -Z). One cube-map DDS `cubemap_racer.dds` with all six
     faces replaces all seven files. If you replace them one by one, every face must have the size of
     `cubemap_racer.csi`.
+- **Emissive textures** (RcCarsRe only): `name_emit` (`.png` / `.dds` / `.csi`) beside a 3D model's texture `name`
+  makes that texture glow in a night race (Quick race / network Weather: Night). Its colour is added to the surface
+  after the light, so black glows nothing and bright colour glows fully. Use it for lamps painted on a car's body:
+  paint the head lamps white or yellow and the tail lamps red, everything else black.
+  - One file can serve all of a car's paints: when `ps2half2_sk1_emit` is missing, the game also looks for
+    `ps2half2_sk_emit` (the name without its trailing digits).
+  - Its own size; mip levels are made. It works with Direct3D 11 and Vulkan. It is not used by day.
 - **Sounds and music** (the game asks for `.au` / `.wav` sound effects and `.mp3` music): any of `.au`, `.wav`,
   `.mp3`, `.ogg` stands in for any other.
   - WAV: PCM 8 / 16 / 24 / 32 bit, float 32 / 64 bit, WAVE_FORMAT_EXTENSIBLE, other WAV codecs through Media
@@ -101,6 +108,12 @@ own size, at every texture quality (`TexQual`, `Textures.1 / .2 / .3`: a mod's t
 folder). Textures need not be square or a power of two. The limit is Direct3D 11's: 16384 texels per side. A texture
 gets at most 10 mip levels (the .csi format's limit), which goes down to 1 / 512 of the size: plenty for sampling.
 Memory: a 4096 x 4096 texture takes about 85 MB while it loads and 85 MB of video memory.
+
+Loading speed: at a track's start the mods' pictures (PNG, DDS, HDR, EXR) are decoded on every logical processor of
+the PC at once (`[Graphics] TexThreads=auto` in RcCarsRe.ini; `1` = one by one, as the original; a number = that many
+threads). The textures are still uploaded one by one, in the original order. Measured with 140 textures of 4096 x
+4096 (PNG) on a 24-thread PC: a beach race's textures 18.8 s one by one, 5.1 s with auto; the main menu's 9.5 s
+against 2.5 s.
 
 Things that keep their meaning in pixels: the font pages (`Language\...` Smash fonts and the cockpit font) are cut
 into letter cells of a fixed pixel size, so a font page must keep the original's size and layout. Some pictures are

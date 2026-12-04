@@ -51,6 +51,8 @@ külső könyvtárak és licenceik: a kiadás `THIRD_PARTY_LICENSES.txt` fájlja
   visszaáll
 - Osztott képernyő két játékosnak (billentyűzet és egér vagy két kontroller), egérrel irányított kamera
 - VR OpenXR-en keresztül (SteamVR és mások), Discord-állapot négy nyelven
+- Időjárás a Quick race-ben és a hálózati versenyeken (a host állítja be): a pálya sajátja, derült, eső, vihar, köd
+  vagy éjszaka holddal, csillagokkal és az autók lámpáival; emissziós textúrák az autóra festett lámpákhoz
 
 ## Többjátékos mód
 

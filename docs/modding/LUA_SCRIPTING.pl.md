@@ -10,7 +10,7 @@ oraz przechowywać własne ustawienia i statystyki. Skrypty nie mogą zmieniać 
 wyjątkiem: skrypt trybu gry (rozdział 6, API 1.4) prowadzi zasady własnych wyścigów (na razie w grze jednoosobowej).
 
 Językiem jest [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, licencja MIT, zob.
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.14**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.18**.
 
 ## 1. Przegląd
 
@@ -93,9 +93,10 @@ Zdefiniuj je jako funkcje globalne. Wszystkie są opcjonalne.
 
 | Funkcja | Zwraca |
 |---|---|
-| `rc.version` | wersja API (`"1.14"`) |
+| `rc.version` | wersja API (`"1.18"`) |
 | `rc.modName` | nazwa moda |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = zegar wyścigu z HUD w sekundach (-1 przed startem). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (gracz 1 dojechał), `results` |
+| `rc.checkpoint(n)` | (1.18) punkt kontrolny `n` trasy (1 = `cp_1`, linia startu/mety; ten sam numer co `index` w `onCheckpoint`) jako `{index, name, x, y, z, distance}`: `name` = nazwa znacznika (`"cp_2"`), `x, y, z` = jego miejsce w tych samych współrzędnych świata co w `rc.car`, `distance` = metry wzdłuż trasy od `cp_1`. `nil` poza wyścigiem lub dla numeru, którego trasa nie ma; ich liczba to `rc.race().checkpoints`. Tryb gry z `checkpoints = false` też je ma, tylko ich nie używa |
 | `rc.car(i)` | `{index, x, y, z, speed, gear, lap, lapTime, bestLap, raceTime, place, isPlayer, isAi, isGhost, player, finished, name}` lub `nil`. `speed` w km/h; `player` = 1 / 2 dla samochodu gracza; `raceTime` = czas samochodu od startu (zatrzymuje się na mecie); (1.8) `airTime` = sekundy od chwili, gdy koło samochodu ostatnio dotykało ziemi (na ziemi 0), `vy` = prędkość pionowa w m/s (ujemna podczas spadania); u przeciwników oba wynoszą 0; (1.9) `dir` i `up` = osie samochodu do przodu i w górę jako `{x, y, z}`, `spin` = jego prędkość kątowa w rad/s wokół osi świata (u przeciwników 0) |
 | `rc.player(n)` | tabela samochodu gracza `n` (1 lub 2, domyślnie 1) lub `nil` |
 | `rc.screen()` | `{w, h, menu, vr, split}`: rozmiar obrazu w pikselach, nazwa bieżącego ekranu, VR włączony, podzielony ekran |
@@ -155,6 +156,14 @@ i przeładowanie modów. Gdy kilka modów ustawia ten sam efekt, wygrywa ostatni
 | `rc.resetLights()` | znów własne światło latarni |
 | `rc.water{color =, alpha =}` | morze: `color` = odcień `0xRRGGBB`, `alpha` = mnożnik przezroczystości 0 .. 1 (przy `WaterFx=1` odcień barwi też płyciznę) |
 | `rc.resetWater()` | znów własny wygląd morza |
+
+### Pogoda wyścigu i światła aut (1.16)
+
+| Funkcja | Znaczenie |
+|---|---|
+| `rc.weather()` | pogoda wyścigu (wiersz Pogoda na stronie Quick race / w lobby sieciowym): liczba i jej nazwa: `0, "default"` (pogoda samej trasy; także poza Quick race), `1, "rain"` (deszcz), `2, "storm"` (burza), `3, "fog"` (mgła), `4, "night"` (noc) |
+| `rc.carLamps(car, kind, places, size)` | nocne światła modelu auta zamiast automatycznych (dla przednich świateł najpierw wbudowana tabela aut: Buggy i kilka aut z PS2 ich nie mają; potem siatki `FAR…` / `…LAMP…` modelu, bez nich bryła nadwozia): `car` = nazwa modelu (instancji auta, np. zarejestrowanego przez `rc.registerModel`, albo korzenia modelu, np. `"OVERKILL_MERG"`); `kind` = `"head"` (przednie), `"tail"` (tylne), `"roof"` (dachowe) lub `"siren"` (1.17: koguty, świecą tylko podczas przyspieszenia (boost): migająca pomarańczowa poświata i jej światło); `places` = `{{x, y, z}, ...}` w osiach auta, w metrach (x w prawo, y w górę, z do przodu, od początku układu auta), najwyżej 12; `{}` = brak świateł tego rodzaju; `nil` = znów automatyczne; `size` = średnica światła w metrach (domyślnie 0,024). Przednie i tylne: 1 lub 2 miejsca użyte tak, jak są, więcej uśredniane na stronę; dachowe: poświata w każdym miejscu, snop światła na stronę. Obowiązuje przez całą sesję gry (także w kolejnych wyścigach), nie wraca po końcu wyścigu. Zwraca `false`, gdy 32 auta mają już własne światła |
+| `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | część ulepszenia lub antena modelu auta przeniesiona gdzie indziej, tak jak edytor części (tools\rccars_carparts) zapisuje to w `scripts/lib/carparts.lua`: `car` = nazwa modelu (jak w `rc.carLamps`); `kind` = `"engine"` (część `booster_<level>`, rezonator), `"booster"` (`compressor_<level>`) lub `"antenna"` (siatka `ANTENNA`; `level` bez znaczenia, tylko `move`); `level` = 1 .. 4; `move` = `{x, y, z}` w metrach, `rotate` = `{x, y, z}` w stopniach (najpierw x, potem y, potem z), `scale` = mnożnik (domyślnie 1), wszystko w osiach auta wokół własnego miejsca części: wierzchołek trafia do (v - miejsce) scale rotate + miejsce + move. Działa za każdym razem, gdy auto jest składane (menu, garaż, wyścig); obowiązuje przez całą sesję. Jeszcze nie: wstawienie części z innego miejsca lub auta (`from` edytora). Zwraca `false`, gdy umieszczono już 64 części |
 
 ### Odczucia pada (1.1)
 
@@ -219,6 +228,9 @@ rc.options{
   menu gry (przełączniki, suwaki, przyciski); zmiany są zapisywane od razu i uruchamia się
   `onOptionChanged(key, value)`.
 - `rc.setting(key)` zwraca wartość opcji; przycisk **Wartości domyślne** na stronie przywraca wartości domyślne.
+- Strona pokazuje 10 opcji naraz; gdy jest ich więcej, obok pojawia się własny pasek przewijania gry. Przewija się
+  kółkiem myszy, paskiem przewijania, klawiszami W górę / W dół za pierwszym lub ostatnim wierszem albo Page Up /
+  Page Down.
 
 ### Wejście, pauza, HUD i zrzuty ekranu (1.2)
 
@@ -512,14 +524,16 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 
 - **`rc.registerCar`**: samochód z własnym podwoziem. Używa miejsca samochodu `base` w profilu gracza (można nim
   jechać, gdy gracz ma samochód bazowy), jego dźwięku i ulepszeń; nic nowego nie jest zapisywane. Bez `physics` /
-  `physicsScale` jeździ dokładnie jak samochód bazowy.
+  `physicsScale` jeździ dokładnie jak samochód bazowy. Z `price` (ceną; 1.15, rozdział 6c) sprzedaje go za to
+  garaż, z własnymi ulepszeniami.
 - **`rc.registerBody`**: inne nadwozie na istniejącym podwoziu: `car` to jeden z samochodów gry albo `id` dodanego
   samochodu. Jeździ jak ten samochód.
 - **`rc.registerSkin`**: jeszcze jedno malowanie. Samo `car`: dla własnego nadwozia samochodu; `body`: dla dodanego
   nadwozia. `texture2` to druga (B) tekstura Buggy i Warhammera z gry, których nadwozia mają dwie.
 - Wybór samochodu w Szybkim wyścigu pokazuje samochody gry, każdy z dodanymi do niego nadwoziami, potem dodane
   samochody z ich nadwoziami. Wiersz **Skin** pod podglądem wybiera malowanie („-" = malowanie z profilu gracza).
-  Wybory nie są zapisywane. Gra sieciowa, podzielony ekran, garaż i mistrzostwa używają samochodów gry.
+  Wybory nie są zapisywane. Gra sieciowa i podzielony ekran używają samochodów gry; garaż i mistrzostwa
+  także samochodów i nadwozi zarejestrowanych z `price` (1.15, rozdział 6c).
 - `file` to baza sceny (`.sb`) w modzie z modelami `<model>`, `<model>LOD1` .. `<model>LOD3`: cały samochód
   (podwozie i nadwozie), także dla nadwozia. Obiekty modelu odpowiadają obiektom samochodu bazowego
   (`WHEEL_FRONT_LEFT`, osie, części ulepszeń `booster_N` / `compressor_N` ...): gra bierze miejsca kół z modelu.
@@ -531,6 +545,47 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - Dźwięki (1.7), dla `rc.registerCar` i `rc.registerBody`: `sound = "Overkill" | "Buggy" | "Warhammer"` (lub 1 .. 3) wybiera, zestawu dźwięków silnika którego samochodu gry używa samochód (domyślnie: bazowego); `sounds = {motor_accel1 = "mycar_accel", ...}` odtwarza pojedyncze dźwięki z plików moda: klucz to nazwa dźwięku gry (nazwy Overkilla działają dla każdego zestawu: `motor_accel1`, `motor_engine`, `motor_idle`, `motor_off`, `motor_reverse`, `motor_decel1` .. `3`, `motor_accel1_ws`, `motor_engine_ws`, `motor_decel1_ws`, `Motor_flying2`, `Motor_flying_end2`, `car_boost`, `car_boost_end`, `car_flying`, `car_landing`, `car_break`, `car_cdt_*`, `car_surf_*`, `car_hit_*`), wartość to nazwa pliku bez rozszerzenia w folderze `Sound` moda (`Sound/mycar_accel.wav`). Brakujący plik trafia do dziennika i gra własny dźwięk gry. Karoseria bez ustawień dźwięku brzmi jak jej samochód. Używa ich tylko samochód gracza (przeciwnicy dzielą wspólne dźwięki AI). Silnik nie zmienia wysokości tonu: gra wchodzi w nagranie `motor_accel1` w 0 / 1,38 / 3,35 / 6,81 s według zakresu prędkości, więc zamiennik powinien narastać tak samo.
 - Każde wywołanie zwraca `true`; samochód / nadwozie o tym samym `id` jest zastępowane. Najwyżej 16 samochodów,
   48 nadwozi, 96 malowań.
+
+## 6c. Garaż (1.15)
+
+Samochód albo nadwozie zarejestrowane z **`price`** (ceną) garaż sprzedaje jak własne samochody gry: gracz kupuje je
+za pieniądze profilu, tam kupuje i montuje poziomy dopalacza / silnika / opon, przyciskiem *Next skin* zmienia
+malowania i może je też sprzedać (za 90 % cen, jak płaci garaż gry). Jego opis widać obok podglądu.
+
+```lua
+rc.registerBody{id = "mybody", name = {en = "My body", hu = "A karosszériám"}, car = "Overkill",
+                file = "RCCarsDB/mybody.sb", model = "MyBody", skin = "mybody_sk", paints = 3,
+                description = {en = "4WD, heavy load\nChassis: Road Rage RR", hu = "4WD, nagy teherbírás"},
+                price = 1500,                                 -- cena w garażu
+                upgrades = {booster = {90}, engine = {225, 590}, tires = {175, 390, 925}},
+                upgradeText = {engine = {"Acceleration: +10%", {en = "Acceleration: +20%", hu = "Gyorsulás: +20%"}}}}
+```
+
+- `price`: ile kosztuje (0 .. 100000000). Bez `price` samochód / nadwozie zostaje jak przed 1.15: za darmo razem z
+  samochodem bazowym, z jego ulepszeniami.
+- `upgrades`: poziomy każdej części sprzedawane w garażu i ich ceny: `booster`, `engine` i `tires`, każdy lista do
+  trzech cen (poziom 1, 2, 3). Mniej cen: tylko te poziomy (resztę strona pokazuje jako *Niedostępne*, „Tego
+  ulepszenia nie można zamontować w tym aucie"); `{}`: tej części nie ma (jej zakładka zostaje wyłączona); liczba
+  `n`: `n` poziomów w cenach samochodu bazowego; część niewymieniona: trzy poziomy i ceny samochodu bazowego (garaż
+  gry wycenia opony według tabeli rezonatora, tak samo ta wartość domyślna).
+- `upgradeText`: opisy poziomów na stronach ulepszeń; `booster` / `engine` / `tires`, każdy lista do trzech tekstów
+  (napis albo tabela języków); poziom bez opisu pokazuje własny tekst części z gry. Nazwa i obrazek części są
+  samochodu bazowego.
+- `description` (1.6, może go mieć każdy dodany samochód / nadwozie) jest pokazywany w garażu. Nazwy i teksty są w
+  UTF-8.
+- Dodanym samochodem albo nadwoziem sprzedawanym w garażu można jechać w Szybkim wyścigu i w mistrzostwach tylko
+  wtedy, gdy gracz go **kupił** (inaczej strona Szybkiego wyścigu pisze *Niedostępny*, a przycisk wyścigu zostaje
+  wyłączony, jak przy samochodach gry). Mistrzostwa jeżdżą nim, gdy jest samochodem wybranym w garażu. Wywołanie
+  `rc.startRace{car = ...}` ze skryptu może nim jechać także bez zakupu (niekupiony jedzie bez ulepszeń). Wyścig z
+  duchem nie wymaga posiadania, tak jak przy samochodach gry.
+- Wyścig bierze ulepszenia i malowanie z własnego wpisu samochodu / nadwozia, nigdy z wpisu samochodu bazowego.
+- To, co profil z nich kupił, jest trzymane osobno od własnego pliku `.scp` profilu (jego format zostaje formatem
+  oryginalnej gry), w `Saves\ModCars\<profil>.ini`: sekcja `[id]` z kluczami `owned`, `booster`, `engine`,
+  `tires` i `paint`. W `.scp` zmieniają się tylko pieniądze profilu, jak przy zakupach samej gry. Wpisy moda, który
+  nie jest teraz wczytany, zostają, więc po jego powrocie wszystko znowu jest na miejscu. Nowe mistrzostwa (albo
+  nowy profil) je zapominają; usunięcie profilu usuwa też jego plik.
+- `RcCarsRe.ini` `[Modern]` `ModGarage=0` wyłącza to wszystko: wtedy każdy dodany samochód i nadwozie znowu są za
+  darmo razem z samochodem bazowym (wpisy zostają w plikach).
 
 ## 6b. Pozycje menu głównego, start wyścigu, potrącone przedmioty (1.9)
 
@@ -563,7 +618,7 @@ rc.registerTrack{id = "tutorial", name = {en = "Tutorial", hu = "Oktatópálya"}
   ai = "tutorial_ai.ini"}                -- Scripts/tutorial_ai.ini of the mod: the opponents
 ```
 
-`rc.registerTrack` dodaje trasę moda do strony Szybkiego wyścigu, po dziesięciu trasach gry (łącznie najwyżej 24 dodane trasy; przed API 1.14: 8). Wszystko, co wskazuje, jest w formatach samej gry, w folderach moda:
+`rc.registerTrack` dodaje trasę moda do strony Szybkiego wyścigu, po dziesięciu trasach gry (od API 1.18 dowolnie wiele dodanych tras; wcześniej najwyżej 24, przed API 1.14: 8). Wszystko, co wskazuje, jest w formatach samej gry, w folderach moda:
 
 - `level`: baza poziomu `RCCarsDB/<level>.sb`, zbudowana jak poziomy gry (folder `Checkpoints` ze znacznikami `cp_1` .. `cp_8`, instancja `Player` i tak dalej).
 - `picture`: tekstura pokazywana przy wyborze trasy (w folderze `Textures` moda). `loading`: duży obraz ekranu ładowania; `shots`: do czterech kolejnych małych obrazów ekranu ładowania. W miejscu pominiętych pokazywany jest `picture`; bez `picture` używane są obrazy pierwszej trasy gry.
@@ -625,6 +680,9 @@ rc.registerModel("MyCan", "RCCarsDB\\my_props.sb")
   świetlnego oraz zapamiętuje przez `rc.stats` najlepszy czas w powietrzu dla każdej trasy i liczbę skoków.
 - `photo_mode`: tryb fotograficzny (P lub przycisk Back / Share / Create pada): wyścig wstrzymany, HUD ukryty, swobodna kamera, F12 / A zdjęcie, rc.stats je liczy (API 1.2).
 - `zombies`: tryb gry (API 1.4): berek / zarażanie przeciw SI, zob. „Tryby gry”.
+- `zz_optstest`: test strony Ustawień: 25 opcji (suwaki, przełączniki, wybory) na stronie dłuższej niż
+  ekran (pasek przewijania, kółko, PgUp / PgDn); zapisuje każdą zmianę w logu (`onOptionChanged`) i czyta
+  wartości przez `rc.setting`. Punkt wyjścia dla własnych opcji moda.
 - `custom_track`: własna trasa zrobiona w Blenderze (płaski teren, punkty kontrolne, start, przeciwnik SI, niebo
   HDRI) i poradnik, jak ją zrobić dodatkiem RC Cars Track Editor; jej README mówi, jak ją zbudować.
 

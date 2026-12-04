@@ -6,6 +6,10 @@ RcCarsRe (przebudowany exe RC Cars) gra w grę sieciową oryginału (Menu głów
 Join game) własnym protokołem UDP. Nie gra z oryginalnym RCCARS.exe i nie potrzebuje DirectPlay. Ściga się do 6
 graczy; host prowadzi grę (trasa, okrążenia, start, tabela wyścigu).
 
+**Wszyscy gracze potrzebują tej samej wersji RcCarsRe** (od 0.3.0): serwer nie wpuszcza gracza innej wersji
+(„Version mismatch: the server has RcCarsRe x, you have y”), a lista serwerów oznacza taki serwer jego wersją,
+np. `[v0.2.1-]` (0.2.1 lub starsza). Pobierz wersję serwera z wydań na GitHubie.
+
 ## Zakładanie gry w sieci lokalnej
 
 1. Menu główne > Multiplayer > **Create game**. Na stronie Network options podaj nazwę gry, maks. opóźnienie,

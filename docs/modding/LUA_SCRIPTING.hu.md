@@ -11,7 +11,7 @@ játék fájljait, egy kivétellel: egy játékmód szkriptje (6. fejezet, API 1
 szabályait (egyelőre egyjátékos módban).
 
 A nyelv a [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT-licenc, lásd
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.14**-es verziójáé.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.18**-as verziójáé.
 
 ## 1. Áttekintés
 
@@ -96,9 +96,10 @@ A `car` az autó sorszáma, 1 .. `rc.race().cars`. A `results` helyezési sorren
 
 | Függvény | Visszaad |
 |---|---|
-| `rc.version` | az API verziója (`"1.14"`) |
+| `rc.version` | az API verziója (`"1.18"`) |
 | `rc.modName` | a mod neve |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = a HUD versenyórája másodpercben (a rajt előtt -1). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (az 1. játékos célba ért), `results` |
+| `rc.checkpoint(n)` | (1.18) a pálya `n`-edik checkpointja (1 = `cp_1`, a rajt-/célvonal; ugyanaz a szám, mint az `onCheckpoint` `index`-e) `{index, name, x, y, z, distance}` táblaként: `name` = a jelölő neve (`"cp_2"`), `x, y, z` = a helye ugyanabban a világkoordinátában, mint az `rc.car` autóié, `distance` = a pálya mentén mért távolság a `cp_1`-től, méterben. `nil` versenyen kívül, vagy ha a pályának nincs ilyen számú checkpointja; a számuk `rc.race().checkpoints`. A `checkpoints = false` játékmódban is megvannak, csak nem használja őket |
 | `rc.car(i)` | `{index, x, y, z, speed, gear, lap, lapTime, bestLap, raceTime, place, isPlayer, isAi, isGhost, player, finished, name}` vagy `nil`. `speed` km/h-ban; `player` = 1 / 2 egy játékos autójánál; `raceTime` = az autó ideje a rajt óta (megáll, amikor az autó célba ér); (1.8) `airTime` = másodpercek azóta, hogy az autó valamelyik kereke utoljára földet ért (a földön 0), `vy` = a függőleges sebessége m/s-ban (esés közben negatív); az ellenfeleknél mindkettő 0; (1.9) `dir` és `up` = az autó előre és felfelé mutató tengelye `{x, y, z}` alakban, `spin` = a szögsebessége rad/s-ban a világ tengelyei körül (az ellenfeleknél 0) |
 | `rc.player(n)` | az `n`. játékos autójának táblája (1 vagy 2, alapból 1), vagy `nil` |
 | `rc.screen()` | `{w, h, menu, vr, split}`: a renderelés mérete pixelben, az aktuális képernyő neve, VR be, osztott képernyő |
@@ -159,6 +160,14 @@ Ezek csak azt változtatják meg, amit a saját géped rajzol. Mindegyiket kikap
 | `rc.resetLights()` | ismét a lámpák saját fénye |
 | `rc.water{color =, alpha =}` | a tenger: `color` = `0xRRGGBB` színezés, `alpha` 0 .. 1-szeres átlátszóság (`WaterFx=1` mellett a színezés a sekély vizet is színezi) |
 | `rc.resetWater()` | ismét a tenger saját kinézete |
+
+### A verseny időjárása és az autók lámpái (1.16)
+
+| Függvény | Jelentés |
+|---|---|
+| `rc.weather()` | a verseny időjárása (a Quick race oldal / a hálózati lobbi Időjárás sora): egy szám és a neve: `0, "default"` (a pálya saját időjárása; Quick race-en kívül is), `1, "rain"` (eső), `2, "storm"` (vihar), `3, "fog"` (köd), `4, "night"` (éjszaka) |
+| `rc.carLamps(car, kind, places, size)` | egy autómodell éjszakai lámpái az automatikusak helyett (az első lámpákhoz előbb egy beépített, autónkénti táblázat: a Buggynak és néhány PS2-es autónak nincs; aztán a modell `FAR…` / `…LAMP…` hálói, ezek nélkül a karosszéria doboza): `car` = a modell neve (egy autópéldányé, pl. egy `rc.registerModel`-lel regisztrálté, vagy a modell gyökeréé, pl. `"OVERKILL_MERG"`); `kind` = `"head"` (első), `"tail"` (hátsó), `"roof"` (tető) vagy `"siren"` (1.17: villogó, csak gyorsításkor (boost) világít: villogó narancs izzás és a fénye); `places` = `{{x, y, z}, ...}` az autó saját tengelyeiben, méterben (x jobbra, y fel, z előre, az autó origójától), legfeljebb 12; `{}` = ilyen lámpa nincs; `nil` = újra az automatikusak; `size` = egy lámpa átmérője méterben (elhagyva 0,024). Első és hátsó: 1 vagy 2 helyet úgy használ, ahogy van, többet oldalanként átlagol; tető: minden helyen egy izzás, oldalanként egy fénynyaláb. Az egész játékmenetre szól (a későbbi versenyekre is), a verseny végén nem áll vissza. `false`-t ad, ha már 32 autónak van saját lámpája |
+| `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | egy autómodell upgrade-alkatrésze vagy antennája máshová téve, ahogy az alkatrész-szerkesztő (tools\rccars_carparts) a `scripts/lib/carparts.lua`-ba menti: `car` = a modell neve (mint az `rc.carLamps`-nál); `kind` = `"engine"` (a `booster_<level>` rész, a rezonátor), `"booster"` (`compressor_<level>`) vagy `"antenna"` (az `ANTENNA` háló; a `level` nem számít, csak a `move`); `level` = 1 .. 4; `move` = `{x, y, z}` méter, `rotate` = `{x, y, z}` fok (előbb x, aztán y, aztán z), `scale` = szorzó (elhagyva 1), mind az autó saját tengelyeiben, a rész saját helye körül: egy csúcs ide kerül: (v - hely) scale rotate + hely + move. Minden alkalommal érvényesül, amikor az autó összeáll (menük, garázs, verseny); az egész játékmenetre szól. Nincs még: másik hely vagy autó alkatrészének áttétele (a szerkesztő `from`-ja). `false`-t ad, ha már 64 alkatrész van elhelyezve |
 
 ### Kontroller-visszajelzés (1.1)
 
@@ -224,6 +233,9 @@ rc.options{
   menüelemeit használja (kapcsolók, csúszkák, gombok); a változások azonnal tárolódnak, és lefut az
   `onOptionChanged(key, value)`.
 - Az `rc.setting(key)` az opció értékét adja; az oldal **Alapértékek** gombja visszaállítja az alapértékeket.
+- Az oldal egyszerre 10 opciót mutat; ha több van, mellettük megjelenik a játék saját görgetősávja. Görgetni az
+  egérgörgővel, a görgetősávval, a Fel / Le gombbal az első vagy az utolsó sor után, illetve a Page Up / Page Down
+  gombbal lehet.
 
 ### Bemenet, szünet, HUD és képernyőkép (1.2)
 
@@ -519,15 +531,16 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 
 - **`rc.registerCar`**: saját vázú autó. A `base` autó helyét használja a játékos profiljában (akkor lehet vele
   versenyezni, ha az alapautó a játékosé), annak a hangját és fejlesztéseit; semmi újat nem ment. `physics` /
-  `physicsScale` nélkül pontosan úgy megy, mint az alapautó.
+  `physicsScale` nélkül pontosan úgy megy, mint az alapautó. `price` (ár) mezővel (1.15, 6c. fejezet) viszont a
+  garázs árulja, saját fejlesztésekkel.
 - **`rc.registerBody`**: másik karosszéria egy meglévő vázra: a `car` a játék egyik autója vagy egy hozzáadott autó
   `id`-je. Úgy megy, mint az az autó.
 - **`rc.registerSkin`**: egy további festés. Csak `car`: az autó saját karosszériájához; `body`: egy hozzáadott
   karosszériához. A `texture2` a játék Buggy és Warhammer autójának második (B) textúrája, ezek kettőt használnak.
 - A Gyors verseny autóválasztója a játék autóit sorolja fel, mindegyik után a hozzá adott karosszériákkal, majd a
   hozzáadott autókat az övéikkel. Az előnézet alatti **Skin** (Festés) sor választja a festést (a „-" a profil
-  festése). A választásokat nem menti. A hálózati játék, az osztott képernyő, a garázs és a bajnokság a játék
-  autóit használja.
+  festése). A választásokat nem menti. A hálózati játék és az osztott képernyő a játék autóit használja; a garázs
+  és a bajnokság az `price` mezővel regisztrált autókat és karosszériákat is (1.15, 6c. fejezet).
 - A `file` a mod egy jelenet-adatbázisa (`.sb`) a `<model>`, `<model>LOD1` .. `<model>LOD3` modellekkel: a teljes
   autó (váz és karosszéria), karosszériánál is. A modell objektumai az alapautóét követik (`WHEEL_FRONT_LEFT`, a
   tengelyek, a `booster_N` / `compressor_N` fejlesztés-alkatrészek ...): a játék a kerekek helyét a modellből veszi.
@@ -539,6 +552,48 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - Hangok (1.7), az `rc.registerCar` és az `rc.registerBody` számára: a `sound = "Overkill" | "Buggy" | "Warhammer"` (vagy 1 .. 3) megadja, melyik gyári autó motorhang-készletével szóljon az autó (alapértelmezés: az alapautóé); a `sounds = {motor_accel1 = "mycar_accel", ...}` egyes hangokat a mod saját fájljából játszik le: a kulcs a játék hangneve (az Overkill nevei minden készletre működnek: `motor_accel1`, `motor_engine`, `motor_idle`, `motor_off`, `motor_reverse`, `motor_decel1` .. `3`, `motor_accel1_ws`, `motor_engine_ws`, `motor_decel1_ws`, `Motor_flying2`, `Motor_flying_end2`, `car_boost`, `car_boost_end`, `car_flying`, `car_landing`, `car_break`, `car_cdt_*`, `car_surf_*`, `car_hit_*`), az érték egy kiterjesztés nélküli fájlnév a mod `Sound` mappájában (`Sound/mycar_accel.wav`). A hiányzó fájl a naplóba kerül, és a játék saját hangja szól. A hangbeállítás nélküli karosszéria úgy szól, mint az autója. Csak a játékos autója használja (az ellenfelek a játék közös AI-hangjaival szólnak). A motorhangnak nincs hangmagasság-váltása: a játék a `motor_accel1` felvételbe a sebességsáv szerint 0 / 1,38 / 3,35 / 6,81 másodpercnél lép be, ezért a csere ugyanígy emelkedjen.
 - Mindegyik hívás eredménye `true`; az azonos `id`-jű autót / karosszériát felülírja. Legfeljebb 16 autó,
   48 karosszéria, 96 festés.
+
+## 6c. A garázs (1.15)
+
+Az **`price`** (ár) mezővel regisztrált autót vagy karosszériát a garázs úgy árulja, mint a játék saját autóit: a
+játékos a profil pénzéből megveszi, ott veszi meg és szereli fel a turbó / motor / abroncs szintjeit, a *Next skin*
+gombbal váltogatja a festéseit, és el is adhatja (az árak 90 %-áért, ahogy a játék garázsa fizet). A leírása az
+előnézet mellett látszik.
+
+```lua
+rc.registerBody{id = "mybody", name = {en = "My body", hu = "A karosszériám"}, car = "Overkill",
+                file = "RCCarsDB/mybody.sb", model = "MyBody", skin = "mybody_sk", paints = 3,
+                description = {en = "4WD, heavy load\nChassis: Road Rage RR", hu = "4WD, nagy teherbírás"},
+                price = 1500,                                 -- a garázsbeli ár
+                upgrades = {booster = {90}, engine = {225, 590}, tires = {175, 390, 925}},
+                upgradeText = {engine = {"Acceleration: +10%", {en = "Acceleration: +20%", hu = "Gyorsulás: +20%"}}}}
+```
+
+- `price`: mennyi pénzbe kerül (0 .. 100000000). `price` nélkül az autó / karosszéria olyan marad, mint 1.15
+  előtt: ingyen jár az alapautóval, az alapautó fejlesztéseivel.
+- `upgrades`: a garázsban kapható szintek részenként és áraik: a `booster`, `engine` és `tires` egy-egy legfeljebb
+  háromelemű árlista (1., 2., 3. szint). Kevesebb ár: csak azok a szintek (a többit az oldal *Nem elérhető*-nek
+  mutatja, „Ez a fejlesztés nem szerelhető fel erre az autóra"); `{}`: abból a részből semmi (a füle kikapcsolva
+  marad); egy `n` szám: `n` szint az alapautó áraival; a nem említett rész: az alapautó három szintje és ára (a
+  játék garázsa az abroncsot a rezonátor táblájából árazza, ez az alapérték is).
+- `upgradeText`: a szintek leírása a fejlesztési oldalakon; a `booster` / `engine` / `tires` egy-egy legfeljebb
+  háromelemű szöveglista (szöveg vagy nyelvi tábla); ahol nincs, ott a játék saját alkatrész-szövege látszik. Az
+  alkatrész neve és képe az alapautóé.
+- A `description` (1.6, minden hozzáadott autónak / karosszériának lehet) a garázsban látszik. A nevek és szövegek
+  UTF-8-ak.
+- A garázsban árult hozzáadott autóval vagy karosszériával csak akkor lehet a Gyors versenyen és a bajnokságban
+  versenyezni, ha a játékos **megvette** (különben a Gyors verseny oldala *Nem elérhető*-t ír és a Verseny gomb
+  kikapcsolva marad, mint a játék autóinál). A bajnokság akkor vezeti, ha az a garázsban kiválasztott autó. Egy
+  szkript `rc.startRace{car = ...}` hívása megvétel nélkül is vezetheti (meg nem vett autó fejlesztés nélkül megy).
+  A szellemverseny nem kér tulajdont, mint a játék autóinál sem.
+- A verseny a fejlesztéseket és a festést az autó / karosszéria saját bejegyzéséből veszi, sosem az alapautóéból.
+- Amit egy profil ezekből vett, az a profil saját `.scp` fájljától (aminek a formátuma az eredeti játéké marad)
+  külön van: `Saves\ModCars\<profil>.ini`, egy `[id]` szakasz `owned`, `booster`, `engine`, `tires` és `paint`
+  kulcsokkal. A `.scp`-ben csak a profil pénze változik, mint a játék saját vásárlásainál. Egy éppen nem betöltött
+  mod bejegyzései megmaradnak, így a mod visszatértével minden újra ott van. Új bajnokság (vagy új profil)
+  elfelejti őket; a profil törlése a fájlját is törli.
+- A `RcCarsRe.ini` `[Modern]` `ModGarage=0` az egészet kikapcsolja: ekkor minden hozzáadott autó és karosszéria
+  újra ingyen jár az alapautóval (a bejegyzések a fájlokban maradnak).
 
 ## 6b. Főmenü-bejegyzések, verseny indítása, tárgyak fellökése (1.9)
 
@@ -571,7 +626,7 @@ rc.registerTrack{id = "tutorial", name = {en = "Tutorial", hu = "Oktatópálya"}
   ai = "tutorial_ai.ini"}                -- Scripts/tutorial_ai.ini of the mod: the opponents
 ```
 
-Az `rc.registerTrack` a mod egy pályáját adja a Gyors verseny oldalához, a játék tíz pályája után (összesen legfeljebb 24 hozzáadott pálya; az 1.14-es API előtt 8). Minden, amit megnevez, a játék saját formátumában van, a mod mappáiban:
+Az `rc.registerTrack` a mod egy pályáját adja a Gyors verseny oldalához, a játék tíz pályája után (az 1.18-as API óta akárhány hozzáadott pálya; előtte legfeljebb 24, az 1.14-es API előtt 8). Minden, amit megnevez, a játék saját formátumában van, a mod mappáiban:
 
 - `level`: a pálya adatbázisa, `RCCarsDB/<level>.sb`, úgy felépítve, mint a játék pályái (a `Checkpoints` mappa a `cp_1` .. `cp_8` jelölőkkel, a `Player` példány, és így tovább).
 - `picture`: a pálya kiválasztásakor mutatott textúra (a mod `Textures` mappájában). `loading`: a betöltőképernyő nagy képe; `shots`: legfeljebb négy további kis kép a betöltőképernyőre. Ami kimarad, annak a helyén a `picture` áll; `picture` nélkül az első gyári pálya képei látszanak.
@@ -633,6 +688,9 @@ A `docs/modding/examples/` négy teljes modot tartalmaz. Másolj egy mappát a `
   felvillantja a fénysávot, valamint `rc.stats`-szal megőrzi pályánként a legjobb repülési időt és az ugrások számát.
 - `photo_mode`: fotómód (P vagy a kontroller Back / Share / Create gombja): a verseny megáll, a HUD eltűnik, szabad kamera, F12 / A a fotó, az rc.stats számolja őket (API 1.2).
 - `zombies`: játékmód (API 1.4): fogócska / fertőzés a gépi autók ellen, lásd "Játékmódok".
+- `zz_optstest`: a Beállítások oldal próbája: 25 opció (csúszkák, kapcsolók, választók) egy képernyőnél
+  hosszabb oldalon (görgetősáv, egérgörgő, PgUp / PgDn); minden változást naplóz (`onOptionChanged`), az
+  értékeket `rc.setting`-gel olvassa. Kiindulópont egy mod saját beállításaihoz.
 - `custom_track`: Blenderben készült saját pálya (sík terep, ellenőrzőpontok, rajt, gépi ellenfél, HDRI égbolt) és
   az útmutató a készítéséhez az RC Cars Track Editor addonnal; a README-je leírja, hogyan kell elkészíteni.
 

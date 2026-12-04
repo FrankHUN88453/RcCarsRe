@@ -77,6 +77,13 @@ rozszerzeniem, a exe go przekształci:
     ścian `cubemap_racer.1.csi` .. `.6.csi` (+X, -X, +Y, -Y, +Z, -Z). Jeden sześcienny DDS `cubemap_racer.dds` ze
     wszystkimi sześcioma ścianami zastępuje wszystkie siedem plików. Jeśli zastępujesz je pojedynczo, każda ściana
     musi mieć rozmiar `cubemap_racer.csi`.
+- **Tekstury emisyjne** (tylko RcCarsRe): plik `name_emit` (`.png` / `.dds` / `.csi`) obok tekstury `name` modelu
+  3D sprawia, że świeci ona w nocnym wyścigu (Szybki wyścig / sieciowa Pogoda: Noc). Jego kolor dodaje się do
+  powierzchni po oświetleniu: czarny nie świeci wcale, jasny kolor świeci w pełni. Do lamp namalowanych na nadwoziu
+  auta: reflektory pomaluj na biało lub żółto, tylne lampy na czerwono, resztę na czarno.
+  - Jeden plik wystarcza dla wszystkich lakierów auta: gdy brak `ps2half2_sk1_emit`, gra szuka też `ps2half2_sk_emit`
+    (nazwa bez cyfr na końcu).
+  - Dowolny rozmiar; poziomy mip gra robi sama. Działa z Direct3D 11 i Vulkanem. Za dnia nie jest używany.
 - **Dźwięki i muzyka** (gra prosi o efekty dźwiękowe `.au` / `.wav` i muzykę `.mp3`): każdy z `.au`, `.wav`, `.mp3`,
   `.ogg` może zastąpić każdy inny.
   - WAV: PCM 8 / 16 / 24 / 32 bity, float 32 / 64 bity, WAVE_FORMAT_EXTENSIBLE, inne kodeki WAV przez Media
@@ -105,6 +112,12 @@ rozmiarze przy każdej jakości tekstur (`TexQual`, `Textures.1 / .2 / .3`: teks
 jakości). Tekstury nie muszą być kwadratowe ani potęgą dwójki. Limit to limit Direct3D 11: 16384 teksele na bok.
 Tekstura dostaje najwyżej 10 poziomów mip (limit formatu .csi), co schodzi do 1 / 512 rozmiaru: w zupełności
 wystarcza do próbkowania. Pamięć: tekstura 4096 x 4096 zajmuje około 85 MB podczas wczytywania i 85 MB pamięci wideo.
+
+Szybkość wczytywania: przy starcie trasy obrazy modów (PNG, DDS, HDR, EXR) są dekodowane naraz na wszystkich
+procesorach logicznych komputera (`[Graphics] TexThreads=auto` w RcCarsRe.ini; `1` = po kolei, jak w oryginale;
+liczba = tyle wątków). Tekstury nadal są przesyłane po kolei, w oryginalnej kolejności. Pomiar ze 140 teksturami 4096
+x 4096 (PNG) na komputerze z 24 wątkami: tekstury wyścigu na plaży 18,8 s po kolei, 5,1 s z auto; menu główne 9,5 s
+wobec 2,5 s.
 
 Co zachowuje znaczenie w pikselach: strony czcionek (czcionki Smash w `Language\...` i czcionka deski rozdzielczej)
 są cięte na komórki liter o stałym rozmiarze w pikselach, więc strona czcionki musi zachować rozmiar i układ

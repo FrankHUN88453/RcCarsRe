@@ -6,6 +6,10 @@ RcCarsRe (the rebuilt RC Cars exe) plays the original's network game (Main menu 
 Join game) over its own UDP protocol. It does not play with the original RCCARS.exe, and it needs no DirectPlay.
 Up to 6 players race; the host runs the session (track, laps, the start, the race table).
 
+**Every player needs the same RcCarsRe version** (since 0.3.0): a server refuses a player of another version
+("Version mismatch: the server has RcCarsRe x, you have y"), and the server list marks such a server with its
+version, e.g. `[v0.2.1-]` (0.2.1 or older). Download the version of the server from the GitHub releases.
+
 ## Hosting on the LAN
 
 1. Main menu > Multiplayer > **Create game**. On the Network options page choose the session's name, the max lag,

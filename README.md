@@ -51,6 +51,8 @@ libraries and their licences: `THIRD_PARTY_LICENSES.txt` in the release. The ori
   the pad is reset when the game quits
 - Split screen for two players (keyboard and mouse or two pads), mouse camera
 - VR through OpenXR (SteamVR and others), Discord status in four languages
+- Weather in Quick races and network races (the host sets it): the track's own, clear, rain, storm, fog or night
+  with the moon, stars and the cars' lamps; emissive textures for lamps painted on a car
 
 ## Multiplayer
 

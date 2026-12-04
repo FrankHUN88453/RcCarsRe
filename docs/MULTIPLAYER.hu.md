@@ -6,6 +6,10 @@ Az RcCarsRe (az RC Cars újraépített exe-je) az eredeti hálózati játékát 
 Join game) saját UDP-protokollon játssza. Az eredeti RCCARS.exe-vel nem tud együtt játszani, és nem kell hozzá
 DirectPlay. Legfeljebb 6 játékos versenyez; a host vezeti a játékot (pálya, körök, rajt, a verseny táblázata).
 
+**Minden játékosnak ugyanaz az RcCarsRe verzió kell** (0.3.0 óta): a szerver nem engedi be a más verziójú
+játékost („Version mismatch: the server has RcCarsRe x, you have y”), a szerverlista pedig jelöli az ilyen szerver
+verzióját, pl. `[v0.2.1-]` (0.2.1 vagy régebbi). A szerver verzióját a GitHub kiadásai közül töltsd le.
+
 ## Játék indítása (host) a helyi hálózaton
 
 1. Főmenü > Multiplayer > **Create game**. A Network options oldalon add meg a játék nevét, a max. késést, a
