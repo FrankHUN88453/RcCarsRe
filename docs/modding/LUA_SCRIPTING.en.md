@@ -10,7 +10,7 @@ Scripts cannot change the race, the cars or the game's files, with one exception
 (chapter 6, API 1.4) runs the rules of its own races (single player, and since API 1.5 network races too).
 
 The language is [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT licence, see
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.19**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). This page describes API version **1.21**.
 
 ## 1. Overview
 
@@ -94,7 +94,7 @@ Define these as global functions. All are optional.
 
 | Function | Returns |
 |---|---|
-| `rc.version` | the API version string (`"1.19"`) |
+| `rc.version` | the API version string (`"1.21"`) |
 | `rc.modName` | the mod's name |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = the HUD's race timer in seconds (-1 before GO). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (player 1 finished), `results` |
 | `rc.checkpoint(n)` | (1.18) the track's checkpoint `n` (1 = `cp_1`, the start/finish line; the same number as `onCheckpoint`'s `index`) as `{index, name, x, y, z, distance}`: `name` = its mark's name (`"cp_2"`), `x, y, z` = its place in the same world coordinates as `rc.car`'s, `distance` = metres along the track from `cp_1`. `nil` outside a race or for a number the track has no checkpoint for; their count is `rc.race().checkpoints`. A game mode with `checkpoints = false` still has them, only unused |
@@ -157,12 +157,13 @@ is left and when the mods are reloaded. When several mods set the same effect, t
 | `rc.resetLights()` | the lamps' own light again |
 | `rc.water{color =, alpha =}` | the sea: `color` = `0xRRGGBB` tint, `alpha` 0 .. 1 times its transparency (with `WaterFx=1` the tint also colours the shallow water) |
 | `rc.resetWater()` | the sea's own look again |
+| `rc.veil{color =, alpha =}` | (1.21) a colour over the finished 3D view, under the game's HUD and the script's own: `color` = `0xRRGGBB`, `alpha` 0 .. 1 (default 0.5). `rc.veil(nil)` takes it away; it is also dropped when the race ends or is left |
 
 ### The race's weather and the cars' lamps (1.16)
 
 | Function | Meaning |
 |---|---|
-| `rc.weather()` | the race's weather (the Weather row of the Quick race page / the network lobby): a number and its name: `0, "default"` (the track's own weather; also outside a Quick race), `1, "rain"`, `2, "storm"`, `3, "fog"`, `4, "night"` |
+| `rc.weather()` | the race's weather (the Weather row of the Quick race page / the network lobby): its row value and id: `0, "default"` (the track's own weather; also outside a Quick race), else the id of a weather a mod registered (1.20, see "Weathers") |
 | `rc.carLamps(car, kind, places, size)` | a car model's lamps at night instead of the automatic ones (for the headlights a built-in per-car table first: the Buggy and some PS2 cars have none; then the model's `FAR…` / `…LAMP…` meshes, else its body box): `car` = the model's name (a car instance's, e.g. one registered with `rc.registerModel`, or its model root's, e.g. `"OVERKILL_MERG"`); `kind` = `"head"`, `"tail"`, `"roof"` or `"siren"` (1.17: beacons, lit only while the car boosts: a flashing orange glow and its light); `places` = `{{x, y, z}, ...}` in the car's own metres (x right, y up, z forward, from the car's origin), at most 12; `{}` = no lamps of that kind; `nil` = the automatic ones again; `size` = a lamp's diameter in metres (0.024 when left out). Heads and tails: 1 or 2 places are used as they are, more are averaged per side; roof: a glow at each place, a beam per side. Holds for the whole session (later races too), not reset at the race's end. Returns `false` when 32 cars already have their own lamps |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | a car model's upgrade part or antenna placed elsewhere, as the car parts editor (tools\rccars_carparts) saves it in `scripts/lib/carparts.lua`: `car` = the model's name (as `rc.carLamps`); `kind` = `"engine"` (the `booster_<level>` part, the resonator), `"booster"` (`compressor_<level>`) or `"antenna"` (the `ANTENNA` mesh; `level` ignored, only `move`); `level` = 1 .. 4; `move` = `{x, y, z}` metres, `rotate` = `{x, y, z}` degrees (x, then y, then z), `scale` = a factor (1 when left out), all in the car's own axes about the part's own place: a vertex goes to (v - place) scale rotate + place + move. Applied each time the car is set up (menus, garage, race); holds for the session. Not done: putting another slot's or car's part there (the editor's `from`). Returns `false` when 64 parts are already placed |
 | `rc.carTires(car, texture)` | (API 1.19) an added car model's tyre texture by the tyre upgrade, as the game's cars change theirs: level 1 is `texture` (the one on the model), levels 2 .. 4 are `<texture>_2` .. `<texture>_4` from the mod's `Textures` (a missing one: the level below). `car` is the model's name; its LOD models follow |
@@ -635,6 +636,52 @@ rc.registerModel("MyCan", "RCCarsDB\\my_props.sb")
 ```
 
 `rc.registerModel(name, file)` tells the game that the model `name` is in the mod's own database file. A level can then use it as the prototype of its instances: the props of an added track (cans, balls and so on, built like the models of the game's `stone.sb`, with their script and sound channel). The name must not be one of the game's own models; the file path is relative, as mods give their files.
+
+## 6d. Weathers (1.20)
+
+The game has no weather of its own: the Weather row of the Quick race page and of the network lobby shows
+**Default** (the track's own weather) and the weathers the mods register; without such a mod there is no Weather row.
+The example below registers one.
+
+```lua
+function onLoad()
+  rc.registerWeather{
+    id = "drizzle",
+    name = { en = "Drizzle", hu = "Szitálás" },
+    rain = { drops = 300, fall = 6, carSplashes = 20, volume = -9, sound = "weather_rain" },
+    sky = { keep = 0.5, dark = 0.85 },
+    fog = { color = 0x8a9096, blend = 0.4, density = 0.003 },
+    veil = { color = 0x2a313a, alpha = 30, byRain = true },
+    overcast = true,
+    grip = 0.92,
+  }
+end
+```
+
+`rc.registerWeather{...}` (call it from `onLoad`) adds a value to the row, after the ones registered before it (the
+mods' order, then the calls' order); a known id replaces that weather. It returns the row value. At most 15
+weathers. Every part is optional; a weather has only the effects it names:
+
+| Key | Meaning |
+|---|---|
+| `id` | letters, digits, `_ . -` (up to 31), not `"default"`; `rc.weather()` returns it, and a network race finds the host's weather by it |
+| `name` | a text or a language table (`en`, `hu`, `ru`, `pl`) |
+| `rain` | the PS2 rain: `drops` (alive per view at most, 1 .. 1400; 700), `fall` (m/s, 7.5), `full` (true: always at full strength; false: it grows and stops in a 60 s wave), `carSplashes` (splashes a second on each near car at full strength, 50), `volume` (the rain loop's dB, -5), `sound` (the loop: `sounds/<sound>.wav/.ogg/.mp3/.au` of any enabled mod; none: a made one) |
+| `lightning` | `min`, `max` (seconds between strikes, 5 .. 14), `thunder` = a sound name or up to 4 (one at random; none found: a made rumble). In a network race the host's strikes reach the clients |
+| `textureSuffix` | `"<texture><suffix>"` is taken instead of a texture where a mod has it (`"_rain"`: the PS2 levels' rainy skies) |
+| `sky` | the level's sky / cloud pictures turned grey as they load: `keep` (the colour kept, 0 .. 1), `dark` (the brightness) |
+| `fog` | `color` (0xRRGGBB or `{r, g, b}`), `blend` (the level's fog colour this much towards it, 0 .. 1), `density` (added to the level's) |
+| `veil` | a colour over the view: `color`, `alpha` (0 .. 255), `byRain` (darker as the rain grows) |
+| `overcast` | true: no sun disc or flare, soft overcast shadows |
+| `grip` | the tyres' grip factor (with `[Modern] WeatherGrip=1`) |
+| `hideNpcs` | true: no people or animals on the track (with `[Modern] WeatherNpcs=0`); the road cars drive on |
+| `lamps` | the cars' head / tail / roof lamps, lamp glass and emissive textures lit (the road cars' too): `moon` (true: the night's moon and stars instead of the sun), `light` = `{r, g, b}` the surfaces' own light kept (0 .. 1; the night 0.30 0.34 0.47, the storm 0.80 0.82 0.88) |
+| `snow` | falling snow and a white cover on the level's surfaces that look up (and on its plants): `flakes` (per view, 0 .. 4000; 2400), `cover` (at the start, 0 .. 1), `coverMax` and `coverTime` (it grows to coverMax in that many seconds), `grip` (on snow, with WeatherGrip), `spin` (m/s under which a wheel spins when pulling away; 4 when dry), `tracks` (true: every surface keeps the tyre tracks of all four wheels), `dust` (a colour, or true: the wheels throw that dust on every surface) |
+| `ice` | the level's water frozen: flat, pale, no waves or water sounds, and it carries the cars: `grip` (on ice, always; 0.25), `spin` (16) |
+
+The weather of a race is the Quick race page's choice (or, in a network race, the host's); `rc.weather()` returns
+its row value and id. In a network race every player needs a mod that registers the host's weather's id; a client
+without it races in Default.
 
 ## 7. Sandbox limits
 

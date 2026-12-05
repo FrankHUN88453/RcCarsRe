@@ -11,7 +11,7 @@ játék fájljait, egy kivétellel: egy játékmód szkriptje (6. fejezet, API 1
 szabályait (egyelőre egyjátékos módban).
 
 A nyelv a [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, MIT-licenc, lásd
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.19**-as verziójáé.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ez a leírás az API **1.21**-es verziójáé.
 
 ## 1. Áttekintés
 
@@ -96,7 +96,7 @@ A `car` az autó sorszáma, 1 .. `rc.race().cars`. A `results` helyezési sorren
 
 | Függvény | Visszaad |
 |---|---|
-| `rc.version` | az API verziója (`"1.19"`) |
+| `rc.version` | az API verziója (`"1.21"`) |
 | `rc.modName` | a mod neve |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = a HUD versenyórája másodpercben (a rajt előtt -1). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (az 1. játékos célba ért), `results` |
 | `rc.checkpoint(n)` | (1.18) a pálya `n`-edik checkpointja (1 = `cp_1`, a rajt-/célvonal; ugyanaz a szám, mint az `onCheckpoint` `index`-e) `{index, name, x, y, z, distance}` táblaként: `name` = a jelölő neve (`"cp_2"`), `x, y, z` = a helye ugyanabban a világkoordinátában, mint az `rc.car` autóié, `distance` = a pálya mentén mért távolság a `cp_1`-től, méterben. `nil` versenyen kívül, vagy ha a pályának nincs ilyen számú checkpointja; a számuk `rc.race().checkpoints`. A `checkpoints = false` játékmódban is megvannak, csak nem használja őket |
@@ -160,12 +160,13 @@ Ezek csak azt változtatják meg, amit a saját géped rajzol. Mindegyiket kikap
 | `rc.resetLights()` | ismét a lámpák saját fénye |
 | `rc.water{color =, alpha =}` | a tenger: `color` = `0xRRGGBB` színezés, `alpha` 0 .. 1-szeres átlátszóság (`WaterFx=1` mellett a színezés a sekély vizet is színezi) |
 | `rc.resetWater()` | ismét a tenger saját kinézete |
+| `rc.veil{color =, alpha =}` | (1.21) egy szín a kész 3D kép fölött, a játék HUD-ja és a szkript saját HUD-ja alatt: `color` = `0xRRGGBB`, `alpha` 0 .. 1 (alapból 0.5). Az `rc.veil(nil)` leveszi; a verseny végén és kilépéskor magától is eltűnik |
 
 ### A verseny időjárása és az autók lámpái (1.16)
 
 | Függvény | Jelentés |
 |---|---|
-| `rc.weather()` | a verseny időjárása (a Quick race oldal / a hálózati lobbi Időjárás sora): egy szám és a neve: `0, "default"` (a pálya saját időjárása; Quick race-en kívül is), `1, "rain"` (eső), `2, "storm"` (vihar), `3, "fog"` (köd), `4, "night"` (éjszaka) |
+| `rc.weather()` | a verseny időjárása (a Quick race oldal / a hálózati lobbi Időjárás sora): a sor értéke és az azonosító: `0, "default"` (a pálya saját időjárása; Quick race-en kívül is), különben egy mod által regisztrált időjárás azonosítója (1.20, lásd „Időjárások”) |
 | `rc.carLamps(car, kind, places, size)` | egy autómodell éjszakai lámpái az automatikusak helyett (az első lámpákhoz előbb egy beépített, autónkénti táblázat: a Buggynak és néhány PS2-es autónak nincs; aztán a modell `FAR…` / `…LAMP…` hálói, ezek nélkül a karosszéria doboza): `car` = a modell neve (egy autópéldányé, pl. egy `rc.registerModel`-lel regisztrálté, vagy a modell gyökeréé, pl. `"OVERKILL_MERG"`); `kind` = `"head"` (első), `"tail"` (hátsó), `"roof"` (tető) vagy `"siren"` (1.17: villogó, csak gyorsításkor (boost) világít: villogó narancs izzás és a fénye); `places` = `{{x, y, z}, ...}` az autó saját tengelyeiben, méterben (x jobbra, y fel, z előre, az autó origójától), legfeljebb 12; `{}` = ilyen lámpa nincs; `nil` = újra az automatikusak; `size` = egy lámpa átmérője méterben (elhagyva 0,024). Első és hátsó: 1 vagy 2 helyet úgy használ, ahogy van, többet oldalanként átlagol; tető: minden helyen egy izzás, oldalanként egy fénynyaláb. Az egész játékmenetre szól (a későbbi versenyekre is), a verseny végén nem áll vissza. `false`-t ad, ha már 32 autónak van saját lámpája |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | egy autómodell upgrade-alkatrésze vagy antennája máshová téve, ahogy az alkatrész-szerkesztő (tools\rccars_carparts) a `scripts/lib/carparts.lua`-ba menti: `car` = a modell neve (mint az `rc.carLamps`-nál); `kind` = `"engine"` (a `booster_<level>` rész, a rezonátor), `"booster"` (`compressor_<level>`) vagy `"antenna"` (az `ANTENNA` háló; a `level` nem számít, csak a `move`); `level` = 1 .. 4; `move` = `{x, y, z}` méter, `rotate` = `{x, y, z}` fok (előbb x, aztán y, aztán z), `scale` = szorzó (elhagyva 1), mind az autó saját tengelyeiben, a rész saját helye körül: egy csúcs ide kerül: (v - hely) scale rotate + hely + move. Minden alkalommal érvényesül, amikor az autó összeáll (menük, garázs, verseny); az egész játékmenetre szól. Nincs még: másik hely vagy autó alkatrészének áttétele (a szerkesztő `from`-ja). `false`-t ad, ha már 64 alkatrész van elhelyezve |
 | `rc.carTires(car, texture)` | (API 1.19) egy hozzáadott autómodell gumitextúrája a gumi upgrade szerint, ahogy a játék autói váltják: az 1. szint a `texture` (ami a modellen van), a 2 .. 4. szint a mod `Textures` mappájának `<texture>_2` .. `<texture>_4` fájlja (ha hiányzik: az alatta lévő szint). A `car` a modell neve; a LOD modellek követik |
@@ -645,6 +646,52 @@ rc.registerModel("MyCan", "RCCarsDB\\my_props.sb")
 ```
 
 Az `rc.registerModel(name, file)` megmondja a játéknak, hogy a `name` nevű modell a mod saját adatbázisfájljában van. Egy pálya ezután használhatja a példányai prototípusaként: ilyenek egy hozzáadott pálya tárgyai (dobozok, labdák stb., a játék `stone.sb` modelljeihez hasonlóan felépítve, szkripttel és hangcsatornával). A név nem lehet a játék saját modelljének neve; a fájl útvonala relatív, ahogy a modok a fájljaikat megadják.
+
+## 6d. Időjárások (1.20)
+
+A játéknak nincs saját időjárása: a Quick race oldal és a hálózati lobbi Időjárás sora az **Eredeti** értéket (a
+pálya saját időjárása) és a modok által regisztrált időjárásokat mutatja; ilyen mod nélkül nincs Időjárás sor. Az alábbi példa
+egyet regisztrál.
+
+```lua
+function onLoad()
+  rc.registerWeather{
+    id = "drizzle",
+    name = { en = "Drizzle", hu = "Szitálás" },
+    rain = { drops = 300, fall = 6, carSplashes = 20, volume = -9, sound = "weather_rain" },
+    sky = { keep = 0.5, dark = 0.85 },
+    fog = { color = 0x8a9096, blend = 0.4, density = 0.003 },
+    veil = { color = 0x2a313a, alpha = 30, byRain = true },
+    overcast = true,
+    grip = 0.92,
+  }
+end
+```
+
+A `rc.registerWeather{...}` (az `onLoad`-ból hívd) egy értéket ad a sorhoz az előtte regisztráltak után (a modok
+sorrendjében, azon belül a hívásokéban); egy ismert azonosító lecseréli azt az időjárást. A sor értékét adja vissza.
+Legfeljebb 15 időjárás lehet. Minden rész elhagyható; egy időjárásnak csak a megnevezett hatásai vannak:
+
+| Kulcs | Jelentés |
+|---|---|
+| `id` | betűk, számok, `_ . -` (legfeljebb 31), nem `"default"`; a `rc.weather()` ezt adja vissza, és a hálózati verseny ezzel keresi meg a host időjárását |
+| `name` | egy szöveg vagy egy nyelvi tábla (`en`, `hu`, `ru`, `pl`) |
+| `rain` | a PS2-es eső: `drops` (nézetenként legfeljebb ennyi él, 1 .. 1400; 700), `fall` (m/s, 7,5), `full` (true: mindig teljes erővel; false: 60 másodperces hullámban erősödik és eláll), `carSplashes` (fröccsenés másodpercenként minden közeli autón teljes erőnél, 50), `volume` (az eső hangjának dB-je, -5), `sound` (a hang: bármely bekapcsolt mod `sounds/<sound>.wav/.ogg/.mp3/.au` fájlja; ha nincs: egy generált) |
+| `lightning` | `min`, `max` (másodperc két villám között, 5 .. 14), `thunder` = egy hangnév vagy legfeljebb 4 (egy véletlenszerűen; ha egyik sincs meg: generált dörgés). Hálózati versenyen a host villámai jutnak el a kliensekhez |
+| `textureSuffix` | egy textúra helyett a `"<textúra><utótag>"` kerül elő, ahol egy modnak van ilyen (`"_rain"`: a PS2 pályák esős egei) |
+| `sky` | a pálya ég- és felhőképei betöltéskor szürkébbek lesznek: `keep` (a megmaradó szín, 0 .. 1), `dark` (a fényesség) |
+| `fog` | `color` (0xRRGGBB vagy `{r, g, b}`), `blend` (a pálya ködszíne ennyivel közelít hozzá, 0 .. 1), `density` (a pályáéhoz adódik) |
+| `veil` | egy szín a kép fölött: `color`, `alpha` (0 .. 255), `byRain` (sötétebb, ahogy az eső erősödik) |
+| `overcast` | true: nincs napkorong és napfény-csillogás, lágy, borult árnyékok |
+| `grip` | a gumik tapadási szorzója (`[Modern] WeatherGrip=1` mellett) |
+| `hideNpcs` | true: nincsenek emberek és állatok a pályán (`[Modern] WeatherNpcs=0` mellett); a közúti autók járnak |
+| `lamps` | az autók fény-, hátsó és tetőlámpái, lámpaüvegei és világító textúrái égnek (a közúti autóké is): `moon` (true: az éjszaka holdja és csillagai a nap helyett), `light` = `{r, g, b}` a felületek megmaradó saját fénye (0 .. 1; az éjszaka 0,30 0,34 0,47, a vihar 0,80 0,82 0,88) |
+| `snow` | hóesés és fehér takaró a pálya felfelé néző felületein (és a növényein): `flakes` (nézetenként, 0 .. 4000; 2400), `cover` (az elején, 0 .. 1), `coverMax` és `coverTime` (ennyi másodperc alatt nő coverMax-ig), `grip` (havon, WeatherGrip mellett), `spin` (m/s, ami alatt elinduláskor kipörög a kerék; szárazon 4), `tracks` (true: minden felület megtartja mind a négy kerék nyomát), `dust` (egy szín vagy true: a kerekek ilyen port vernek fel minden felületen) |
+| `ice` | a pálya vize befagy: sík, halvány, nincs hullám és vízhang, és elbírja az autókat: `grip` (jégen, mindig; 0,25), `spin` (16) |
+
+A verseny időjárása a Quick race oldalon választott (hálózati versenyen a hosté); a `rc.weather()` a sor értékét
+és az azonosítót adja vissza. Hálózati versenyen minden játékosnak kell egy mod, amely regisztrálja a host
+időjárásának azonosítóját; az a kliens, akinek nincs ilyen, az Eredeti időjárásban versenyez.
 
 ## 7. A homokozó korlátai
 

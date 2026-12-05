@@ -10,7 +10,7 @@ oraz przechowywać własne ustawienia i statystyki. Skrypty nie mogą zmieniać 
 wyjątkiem: skrypt trybu gry (rozdział 6, API 1.4) prowadzi zasady własnych wyścigów (na razie w grze jednoosobowej).
 
 Językiem jest [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, licencja MIT, zob.
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.19**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.21**.
 
 ## 1. Przegląd
 
@@ -93,7 +93,7 @@ Zdefiniuj je jako funkcje globalne. Wszystkie są opcjonalne.
 
 | Funkcja | Zwraca |
 |---|---|
-| `rc.version` | wersja API (`"1.19"`) |
+| `rc.version` | wersja API (`"1.21"`) |
 | `rc.modName` | nazwa moda |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = zegar wyścigu z HUD w sekundach (-1 przed startem). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (gracz 1 dojechał), `results` |
 | `rc.checkpoint(n)` | (1.18) punkt kontrolny `n` trasy (1 = `cp_1`, linia startu/mety; ten sam numer co `index` w `onCheckpoint`) jako `{index, name, x, y, z, distance}`: `name` = nazwa znacznika (`"cp_2"`), `x, y, z` = jego miejsce w tych samych współrzędnych świata co w `rc.car`, `distance` = metry wzdłuż trasy od `cp_1`. `nil` poza wyścigiem lub dla numeru, którego trasa nie ma; ich liczba to `rc.race().checkpoints`. Tryb gry z `checkpoints = false` też je ma, tylko ich nie używa |
@@ -156,12 +156,13 @@ i przeładowanie modów. Gdy kilka modów ustawia ten sam efekt, wygrywa ostatni
 | `rc.resetLights()` | znów własne światło latarni |
 | `rc.water{color =, alpha =}` | morze: `color` = odcień `0xRRGGBB`, `alpha` = mnożnik przezroczystości 0 .. 1 (przy `WaterFx=1` odcień barwi też płyciznę) |
 | `rc.resetWater()` | znów własny wygląd morza |
+| `rc.veil{color =, alpha =}` | (1.21) kolor nad gotowym obrazem 3D, pod HUD-em gry i własnym HUD-em skryptu: `color` = `0xRRGGBB`, `alpha` 0 .. 1 (domyślnie 0.5). `rc.veil(nil)` go zdejmuje; znika też na końcu wyścigu i po wyjściu z niego |
 
 ### Pogoda wyścigu i światła aut (1.16)
 
 | Funkcja | Znaczenie |
 |---|---|
-| `rc.weather()` | pogoda wyścigu (wiersz Pogoda na stronie Quick race / w lobby sieciowym): liczba i jej nazwa: `0, "default"` (pogoda samej trasy; także poza Quick race), `1, "rain"` (deszcz), `2, "storm"` (burza), `3, "fog"` (mgła), `4, "night"` (noc) |
+| `rc.weather()` | pogoda wyścigu (wiersz Pogoda na stronie Quick race / w lobby sieciowym): wartość wiersza i identyfikator: `0, "default"` (pogoda samej trasy; także poza Quick race), w przeciwnym razie identyfikator pogody zarejestrowanej przez mod (1.20, zob. „Pogody”) |
 | `rc.carLamps(car, kind, places, size)` | nocne światła modelu auta zamiast automatycznych (dla przednich świateł najpierw wbudowana tabela aut: Buggy i kilka aut z PS2 ich nie mają; potem siatki `FAR…` / `…LAMP…` modelu, bez nich bryła nadwozia): `car` = nazwa modelu (instancji auta, np. zarejestrowanego przez `rc.registerModel`, albo korzenia modelu, np. `"OVERKILL_MERG"`); `kind` = `"head"` (przednie), `"tail"` (tylne), `"roof"` (dachowe) lub `"siren"` (1.17: koguty, świecą tylko podczas przyspieszenia (boost): migająca pomarańczowa poświata i jej światło); `places` = `{{x, y, z}, ...}` w osiach auta, w metrach (x w prawo, y w górę, z do przodu, od początku układu auta), najwyżej 12; `{}` = brak świateł tego rodzaju; `nil` = znów automatyczne; `size` = średnica światła w metrach (domyślnie 0,024). Przednie i tylne: 1 lub 2 miejsca użyte tak, jak są, więcej uśredniane na stronę; dachowe: poświata w każdym miejscu, snop światła na stronę. Obowiązuje przez całą sesję gry (także w kolejnych wyścigach), nie wraca po końcu wyścigu. Zwraca `false`, gdy 32 auta mają już własne światła |
 | `rc.carPart(car, kind, level, {move =, rotate =, scale =})` | część ulepszenia lub antena modelu auta przeniesiona gdzie indziej, tak jak edytor części (tools\rccars_carparts) zapisuje to w `scripts/lib/carparts.lua`: `car` = nazwa modelu (jak w `rc.carLamps`); `kind` = `"engine"` (część `booster_<level>`, rezonator), `"booster"` (`compressor_<level>`) lub `"antenna"` (siatka `ANTENNA`; `level` bez znaczenia, tylko `move`); `level` = 1 .. 4; `move` = `{x, y, z}` w metrach, `rotate` = `{x, y, z}` w stopniach (najpierw x, potem y, potem z), `scale` = mnożnik (domyślnie 1), wszystko w osiach auta wokół własnego miejsca części: wierzchołek trafia do (v - miejsce) scale rotate + miejsce + move. Działa za każdym razem, gdy auto jest składane (menu, garaż, wyścig); obowiązuje przez całą sesję. Jeszcze nie: wstawienie części z innego miejsca lub auta (`from` edytora). Zwraca `false`, gdy umieszczono już 64 części |
 | `rc.carTires(car, texture)` | (API 1.19) tekstura opon dodanego modelu auta według ulepszenia opon, tak jak zmieniają ją auta gry: poziom 1 to `texture` (ta na modelu), poziomy 2 .. 4 to `<texture>_2` .. `<texture>_4` z folderu `Textures` moda (brakująca: poziom niżej). `car` to nazwa modelu; modele LOD podążają za nim |
@@ -637,6 +638,52 @@ rc.registerModel("MyCan", "RCCarsDB\\my_props.sb")
 ```
 
 `rc.registerModel(name, file)` informuje grę, że model `name` znajduje się we własnym pliku bazy danych moda. Poziom może go wtedy użyć jako prototypu swoich instancji: to przedmioty dodanej trasy (puszki, piłki i tak dalej, zbudowane jak modele z `stone.sb` gry, ze skryptem i kanałem dźwiękowym). Nazwa nie może być nazwą modelu samej gry; ścieżka pliku jest względna, tak jak mody podają swoje pliki.
+
+## 6d. Pogody (1.20)
+
+Gra nie ma własnej pogody: wiersz Pogoda na stronie Quick race i w lobby sieciowym pokazuje **Domyślną** (pogodę
+samej trasy) i pogody zarejestrowane przez mody; bez takiego moda wiersza Pogoda nie ma. Poniższy przykład rejestruje
+jedną.
+
+```lua
+function onLoad()
+  rc.registerWeather{
+    id = "drizzle",
+    name = { en = "Drizzle", hu = "Szitálás" },
+    rain = { drops = 300, fall = 6, carSplashes = 20, volume = -9, sound = "weather_rain" },
+    sky = { keep = 0.5, dark = 0.85 },
+    fog = { color = 0x8a9096, blend = 0.4, density = 0.003 },
+    veil = { color = 0x2a313a, alpha = 30, byRain = true },
+    overcast = true,
+    grip = 0.92,
+  }
+end
+```
+
+`rc.registerWeather{...}` (wywołuj z `onLoad`) dodaje wartość do wiersza po zarejestrowanych wcześniej (w
+kolejności modów, potem wywołań); znany identyfikator zastępuje tę pogodę. Zwraca wartość wiersza. Najwyżej 15 pogód.
+Każda część jest opcjonalna; pogoda ma tylko te efekty, które podaje:
+
+| Klucz | Znaczenie |
+|---|---|
+| `id` | litery, cyfry, `_ . -` (do 31), nie `"default"`; zwraca go `rc.weather()`, a wyścig sieciowy znajduje po nim pogodę hosta |
+| `name` | tekst lub tabela języków (`en`, `hu`, `ru`, `pl`) |
+| `rain` | deszcz z PS2: `drops` (najwyżej tyle żywych na widok, 1 .. 1400; 700), `fall` (m/s, 7,5), `full` (true: zawsze z pełną siłą; false: narasta i ustaje w 60-sekundowej fali), `carSplashes` (rozbryzgi na sekundę na każdym bliskim aucie przy pełnej sile, 50), `volume` (dB pętli deszczu, -5), `sound` (pętla: `sounds/<sound>.wav/.ogg/.mp3/.au` dowolnego włączonego moda; brak: wygenerowana) |
+| `lightning` | `min`, `max` (sekundy między błyskawicami, 5 .. 14), `thunder` = nazwa dźwięku lub do 4 (jedna losowo; brak: wygenerowany grzmot). W wyścigu sieciowym błyskawice hosta docierają do klientów |
+| `textureSuffix` | zamiast tekstury brana jest `"<tekstura><przyrostek>"`, jeśli mod ją ma (`"_rain"`: deszczowe niebo tras z PS2) |
+| `sky` | obrazy nieba i chmur trasy szarzeją przy wczytaniu: `keep` (zachowany kolor, 0 .. 1), `dark` (jasność) |
+| `fog` | `color` (0xRRGGBB lub `{r, g, b}`), `blend` (kolor mgły trasy przesuwa się o tyle ku niemu, 0 .. 1), `density` (dodawana do gęstości trasy) |
+| `veil` | kolor nad obrazem: `color`, `alpha` (0 .. 255), `byRain` (ciemniejszy, gdy deszcz rośnie) |
+| `overcast` | true: bez tarczy słońca i odblasku, miękkie cienie pochmurnego dnia |
+| `grip` | mnożnik przyczepności opon (przy `[Modern] WeatherGrip=1`) |
+| `hideNpcs` | true: bez ludzi i zwierząt na trasie (przy `[Modern] WeatherNpcs=0`); auta na drogach jeżdżą dalej |
+| `lamps` | świecą reflektory, tylne i dachowe lampy aut, ich szkła i tekstury emisyjne (także aut na drogach): `moon` (true: księżyc i gwiazdy nocy zamiast słońca), `light` = `{r, g, b}` zachowane własne światło powierzchni (0 .. 1; noc 0,30 0,34 0,47, burza 0,80 0,82 0,88) |
+| `snow` | padający śnieg i biała pokrywa na powierzchniach trasy zwróconych w górę (i na roślinach): `flakes` (na widok, 0 .. 4000; 2400), `cover` (na starcie, 0 .. 1), `coverMax` i `coverTime` (rośnie do coverMax w tyle sekund), `grip` (na śniegu, przy WeatherGrip), `spin` (m/s, poniżej których koło buksuje przy ruszaniu; na sucho 4), `tracks` (true: każda powierzchnia zachowuje ślady wszystkich czterech kół), `dust` (kolor lub true: koła wzbijają taki pył na każdej powierzchni) |
+| `ice` | woda trasy zamarza: płaska, blada, bez fal i dźwięków wody, i utrzymuje auta: `grip` (na lodzie, zawsze; 0,25), `spin` (16) |
+
+Pogoda wyścigu to wybór strony Quick race (w wyścigu sieciowym: hosta); `rc.weather()` zwraca jej wartość
+wiersza i identyfikator. W wyścigu sieciowym każdy gracz potrzebuje moda rejestrującego identyfikator pogody hosta;
+klient bez niego ściga się w pogodzie Domyślnej.
 
 ## 7. Ograniczenia piaskownicy
 

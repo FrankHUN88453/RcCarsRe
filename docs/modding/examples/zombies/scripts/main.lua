@@ -78,6 +78,10 @@ local T = {
 local GREEN = 0x40ff40
 local ZOMBIE_CAR = {model = "Warhammer", paint = 4}   -- the Warhammer's green camouflage paint (car_askin34)
 local FOG_COLOR = 0x56614f                            -- grey-green; the sky behind the fog darkens with it
+-- the player turned: the world through a zombie's eyes, blood red (the fog, the sea, the lamps and, with API 1.21, a
+-- red veil over the picture under the HUD that fades in), and no minimap: on this machine only, until the race is left
+local BLOOD_FOG, BLOOD_WATER, BLOOD_LAMPS = 0x7a0606, 0x500000, 0xff2010
+local BLOOD_VEIL, BLOOD_ALPHA, BLOOD_FADE = 0xa00000, 0.35, 1.5   -- the veil's colour, strength 0 .. 1, fade-in (s)
 
 rc.registerMode{
   id = ID, name = T.name, description = T.description,
@@ -154,10 +158,12 @@ local fogDensity, fogWarned
 local function setFog(infected)            -- infected: 0 .. 1 of the cars
   if not rc.setting("fog", true) then return end
   local d = (0.012 + rc.setting("fogStrength", 5) * 0.006) * (1.0 + 0.6 * infected)
+  local blood = S and S.blood
+  if blood then d = d * 1.3 end                -- (a zombie's eyes: thicker too)
   if d > 0.12 then d = 0.12 end
   if fogDensity and math.abs(d - fogDensity) < 0.0005 then return end
   fogDensity = d
-  if not rc.fog{color = FOG_COLOR, density = d} and not fogWarned then
+  if not rc.fog{color = blood and BLOOD_FOG or FOG_COLOR, density = d} and not fogWarned then
     fogWarned = true
     rc.log("ZOMBIES: the game's fog is off in the Video options: no zombie fog")
   end
@@ -190,6 +196,10 @@ local C
 function onMenu(name)
   if name ~= "race" and name ~= "pause" and name ~= "results" then ambient = nil end
   if name ~= "race" and name ~= "pause" and name ~= "results" and name ~= "none" and name ~= "other" then
+    if S and S.blood then                -- (the blood red off; the game gives the fog and the map back itself)
+      rc.resetWater(); rc.resetLights()
+      if rc.veil then rc.veil(nil) end
+    end
     beat, S, C = nil, nil, nil          -- (a menu page: "none" / "other" can come while a race loads or runs)
   end
 end
@@ -312,6 +322,14 @@ local function applyInfect(car, by, kind, when, attack)
     heartStop()
     rc.lightBar(0, 255, 0)
     rc.rumble(1.0, 0.6)
+    if not S.blood then                  -- the world turns blood red (the fog follows in fog() below)
+      S.blood = rc.mode.clock()
+      fogDensity = nil
+      rc.water{color = BLOOD_WATER}
+      rc.lights{color = BLOOD_LAMPS}
+      rc.hudParts{map = false}           -- a zombie hunts by its senses: no minimap
+      rc.log(string.format("ZOMBIES: %.2f s: the player turned: blood red, no map", S.blood))
+    end
   end
   orders()
   fog()
@@ -617,7 +635,16 @@ local function scoreboard(t)
   end
 end
 
+-- the red veil while the player is a zombie: rc.veil (API 1.21) draws it under the HUD; an older game has none
+local function bloodVeil()
+  if not rc.veil or not S or not S.blood then return end
+  if rc.mode.active() ~= ID or rc.race().state == "menu" then rc.veil(nil) return end
+  local k = math.min(1, (rc.mode.clock() - S.blood) / BLOOD_FADE)
+  rc.veil{color = BLOOD_VEIL, alpha = BLOOD_ALPHA * k}
+end
+
 function onFrame(dt)
+  bloodVeil()
   statusHud()
   if not C then return end
   if rc.race().state == "menu" or rc.mode.active() ~= ID then C = nil return end     -- (the race was left)
