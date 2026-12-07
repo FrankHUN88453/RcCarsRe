@@ -10,7 +10,7 @@ oraz przechowywać własne ustawienia i statystyki. Skrypty nie mogą zmieniać 
 wyjątkiem: skrypt trybu gry (rozdział 6, API 1.4) prowadzi zasady własnych wyścigów (na razie w grze jednoosobowej).
 
 Językiem jest [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, licencja MIT, zob.
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.21**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Ta strona opisuje wersję API **1.22**.
 
 ## 1. Przegląd
 
@@ -62,7 +62,7 @@ Zdefiniuj je jako funkcje globalne. Wszystkie są opcjonalne.
 | Zdarzenie | Kiedy |
 |---|---|
 | `onLoad()` | po załadowaniu skryptów wejściowych moda |
-| `onMenu(name)` | zmienił się górny ekran: `main`, `options`, `quickrace`, `multiplayer`, `twoplayers`, `twosetup`, `players`, `newplayer`, `credits`, `ghost`, `garage`, `championship`, `champwin`, `mods`, `modsettings`, `pause`, `race`, `results`, `none`, `other` |
+| `onMenu(name)` | zmienił się górny ekran: `main`, `options`, `quickrace`, `multiplayer`, `twoplayers`, `twosetup`, `players`, `newplayer`, `credits`, `ghost`, `garage`, `championship`, `champwin`, `mods`, `modsettings`, `pause`, `lobby`, `nethost`, `netjoin`, `race`, `results`, `none`, `other` |
 | `onRaceStart(info)` | na starcie (GO); `info` to tabela `rc.race()` |
 | `onFrame(dt)` | w każdej klatce (także w menu); `dt` = czas klatki w sekundach |
 | `onLap(car, lap, lapTime)` | samochód ukończył okrążenie numer `lap` w `lapTime` sekund |
@@ -93,7 +93,7 @@ Zdefiniuj je jako funkcje globalne. Wszystkie są opcjonalne.
 
 | Funkcja | Zwraca |
 |---|---|
-| `rc.version` | wersja API (`"1.21"`) |
+| `rc.version` | wersja API (`"1.22"`) |
 | `rc.modName` | nazwa moda |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` = zegar wyścigu z HUD w sekundach (-1 przed startem). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (gracz 1 dojechał), `results` |
 | `rc.checkpoint(n)` | (1.18) punkt kontrolny `n` trasy (1 = `cp_1`, linia startu/mety; ten sam numer co `index` w `onCheckpoint`) jako `{index, name, x, y, z, distance}`: `name` = nazwa znacznika (`"cp_2"`), `x, y, z` = jego miejsce w tych samych współrzędnych świata co w `rc.car`, `distance` = metry wzdłuż trasy od `cp_1`. `nil` poza wyścigiem lub dla numeru, którego trasa nie ma; ich liczba to `rc.race().checkpoints`. Tryb gry z `checkpoints = false` też je ma, tylko ich nie używa |

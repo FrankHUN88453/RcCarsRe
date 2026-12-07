@@ -10,7 +10,7 @@ RcCarsRe умеет запускать небольшие скрипты Lua, в
 режима (глава 6, API 1.4) ведёт правила своих гонок (пока только в одиночной игре).
 
 Язык — [Lua 5.4](https://www.lua.org/manual/5.4/) (Lua 5.4.9, лицензия MIT, см.
-[LUA_LICENSE.txt](LUA_LICENSE.txt)). Здесь описана версия API **1.21**.
+[LUA_LICENSE.txt](LUA_LICENSE.txt)). Здесь описана версия API **1.22**.
 
 ## 1. Обзор
 
@@ -62,7 +62,7 @@ mods\
 | Событие | Когда |
 |---|---|
 | `onLoad()` | после загрузки входных скриптов мода |
-| `onMenu(name)` | сменился верхний экран: `main`, `options`, `quickrace`, `multiplayer`, `twoplayers`, `twosetup`, `players`, `newplayer`, `credits`, `ghost`, `garage`, `championship`, `champwin`, `mods`, `modsettings`, `pause`, `race`, `results`, `none`, `other` |
+| `onMenu(name)` | сменился верхний экран: `main`, `options`, `quickrace`, `multiplayer`, `twoplayers`, `twosetup`, `players`, `newplayer`, `credits`, `ghost`, `garage`, `championship`, `champwin`, `mods`, `modsettings`, `pause`, `lobby`, `nethost`, `netjoin`, `race`, `results`, `none`, `other` |
 | `onRaceStart(info)` | на старте (GO); `info` — таблица `rc.race()` |
 | `onFrame(dt)` | каждый кадр (и в меню); `dt` — время кадра в секундах |
 | `onLap(car, lap, lapTime)` | машина прошла круг номер `lap` за `lapTime` секунд |
@@ -93,7 +93,7 @@ mods\
 
 | Функция | Возвращает |
 |---|---|
-| `rc.version` | строка версии API (`"1.21"`) |
+| `rc.version` | строка версии API (`"1.22"`) |
 | `rc.modName` | имя мода |
 | `rc.race()` | `{track, trackIndex, laps, time, state, cars, mode, checkpoints}`. `time` — таймер гонки HUD в секундах (-1 до старта). `state` = `menu`, `prestart`, `racing`, `paused`, `finished` (игрок 1 финишировал), `results` |
 | `rc.checkpoint(n)` | (1.18) контрольная точка трассы номер `n` (1 = `cp_1`, линия старта/финиша; тот же номер, что `index` в `onCheckpoint`) в виде `{index, name, x, y, z, distance}`: `name` = имя метки (`"cp_2"`), `x, y, z` = её место в тех же мировых координатах, что у `rc.car`, `distance` = метры вдоль трассы от `cp_1`. `nil` вне гонки или для номера, которого на трассе нет; их число — `rc.race().checkpoints`. В игровом режиме с `checkpoints = false` они тоже есть, просто не используются |

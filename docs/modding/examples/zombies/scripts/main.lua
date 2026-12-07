@@ -174,9 +174,17 @@ local function fog()
 end
 
 local attacks, lastAttack = {}, nil     -- the zombie_attack*.wav files there are
+local C                                 -- the end shot's state (below); nil outside it
+local beatAt, beat = 0, nil             -- the heartbeat (below; declared here so the resets above it reach it)
 
 function onModeLoad(info)
   if info.id ~= ID then return end
+  -- a new round: nothing of the last one stays (2026-12-07, players: in the network's second round the last
+  -- round's zombie saw the blood red as a survivor and the timer never came - the lobby gave no onMenu page to
+  -- clear it on, and the old S.blood made the veil's alpha negative until the script stopped on its errors)
+  if S and S.blood then rc.resetWater(); rc.resetLights() end
+  if rc.veil then rc.veil(nil) end
+  beat, S, C = nil, nil, nil
   fogDensity = nil
   setFog(0.0)
   rc.levelAmbient(false, -100)          -- the level's ambience and the race music off for the round
@@ -192,7 +200,6 @@ end
 
 -- (the race was left: the game has stopped the sound already) the round is over for this script too: a round left
 -- half way (S.over still false) must not leave its status box over the next, ordinary race
-local C
 function onMenu(name)
   if name ~= "race" and name ~= "pause" and name ~= "results" then ambient = nil end
   if name ~= "race" and name ~= "pause" and name ~= "results" and name ~= "none" and name ~= "other" then
@@ -258,7 +265,6 @@ end
 
 -- the heartbeat of the player while a survivor: from the nearest zombie's direction, within heartRange metres; one
 -- beat every 1.2 s at the edge down to every 0.35 s close by, louder as it comes nearer, a light rumble each beat
-local beatAt, beat = 0, nil
 local function heartStop()
   if beat then rc.stopSound(beat); beat = nil end
 end
@@ -639,7 +645,7 @@ end
 local function bloodVeil()
   if not rc.veil or not S or not S.blood then return end
   if rc.mode.active() ~= ID or rc.race().state == "menu" then rc.veil(nil) return end
-  local k = math.min(1, (rc.mode.clock() - S.blood) / BLOOD_FADE)
+  local k = math.max(0, math.min(1, (rc.mode.clock() - S.blood) / BLOOD_FADE))
   rc.veil{color = BLOOD_VEIL, alpha = BLOOD_ALPHA * k}
 end
 
