@@ -538,10 +538,10 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - **`rc.registerBody`**: másik karosszéria egy meglévő vázra: a `car` a játék egyik autója vagy egy hozzáadott autó
   `id`-je. Úgy megy, mint az az autó.
 - **`rc.registerSkin`**: egy további festés. Csak `car`: az autó saját karosszériájához; `body`: egy hozzáadott
-  karosszériához. A `texture2` a játék Buggy és Warhammer autójának második (B) textúrája, ezek kettőt használnak.
+  karosszériához. A `texture2` a játék Buggy és Warhammer autójának második (B) textúrája, ezek kettőt használnak. A hálózati lobby Car setup oldalán a „Next skin” a regisztrált skineken is végigmegy (2026-12-10 óta); akinél ugyanez a skin megvan (ugyanazok a textúranevek), az látja az autón, a többiek az autó első festését.
 - A Gyors verseny autóválasztója a játék autóit sorolja fel, mindegyik után a hozzá adott karosszériákkal, majd a
   hozzáadott autókat az övéikkel. Az előnézet alatti **Skin** (Festés) sor választja a festést (a „-" a profil
-  festése). A választásokat nem menti. A hálózati játék és az osztott képernyő a játék autóit használja; a garázs
+  festése). A választásokat nem menti. A Szellemverseny oldala is felkínálja őket (2026-12-10 óta); a szellemed a te autódat vezeti. A hálózati játék és az osztott képernyő a játék autóit használja; a garázs
   és a bajnokság az `price` mezővel regisztrált autókat és karosszériákat is (1.15, 6c. fejezet).
 - A `file` a mod egy jelenet-adatbázisa (`.sb`) a `<model>`, `<model>LOD1` .. `<model>LOD3` modellekkel: a teljes
   autó (váz és karosszéria), karosszériánál is. A modell objektumai az alapautóét követik (`WHEEL_FRONT_LEFT`, a
@@ -553,7 +553,7 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - Sugárhajtás (hajtóműves autóhoz, mint a PS2-es játék CCCP-je): ha a `physics` megadja a `jetForceForward` értéket, az autó sugárhajtást kap. A PS2-es játék kódját követi, és **csak a levegőben** hat (amikor egy kerék sem ér földet); a földön az autó a kerekeivel megy, mint bármelyik másik. A levegőben: az autó arra repül, amerre néz (az oldalirányú sodródása `jetSideDecayTime` alatt megszűnik), a gáz a vízszintes haladási iránya mentén tolja `jetForceForward` erővel (hátramenet a felével), a kormány `jetForceRotate` erővel tolja az oldalsó hajtóműnél (`jetLeverLen` távolságra), amíg a fordulási perdület el nem éri a `jetMaxYawImpulse` értéket, és az autó vízszintbe fordul (az iránya megmarad) legfeljebb 160 fok/másodperccel, így a kerekeire érkezik. Az erők nincsenek megszorozva az autó tömegével. Elfogadott, de nem használt kulcsok (a kiolvasott PS2-es kód sem használja őket): `jetStabYawSpeed`, `jetStabRollSpeed`, `jetStabRollAngle`, `jetRotateMinSpeed`, `jetCoeffSand`, `jetCoeffGrass`; a `jetPitchDecayTime` a `jetSideDecayTime` régi neve. A `jetGravitySpeed = {..}` és a `jetGravity = {..}` (legfeljebb hat pont, növekvő sebességek km/h-ban) az autó gravitációját a sebességétől teszi függővé, ahogy a PS2-es autónál van (a játék gravitációja 10); az autó ettől magasabbra és messzebbre is ugrik.
 - Hangok (1.7), az `rc.registerCar` és az `rc.registerBody` számára: a `sound = "Overkill" | "Buggy" | "Warhammer"` (vagy 1 .. 3) megadja, melyik gyári autó motorhang-készletével szóljon az autó (alapértelmezés: az alapautóé); a `sounds = {motor_accel1 = "mycar_accel", ...}` egyes hangokat a mod saját fájljából játszik le: a kulcs a játék hangneve (az Overkill nevei minden készletre működnek: `motor_accel1`, `motor_engine`, `motor_idle`, `motor_off`, `motor_reverse`, `motor_decel1` .. `3`, `motor_accel1_ws`, `motor_engine_ws`, `motor_decel1_ws`, `Motor_flying2`, `Motor_flying_end2`, `car_boost`, `car_boost_end`, `car_flying`, `car_landing`, `car_break`, `car_cdt_*`, `car_surf_*`, `car_hit_*`), az érték egy kiterjesztés nélküli fájlnév a mod `Sound` mappájában (`Sound/mycar_accel.wav`). A hiányzó fájl a naplóba kerül, és a játék saját hangja szól. A hangbeállítás nélküli karosszéria úgy szól, mint az autója. Csak a játékos autója használja (az ellenfelek a játék közös AI-hangjaival szólnak). A motorhangnak nincs hangmagasság-váltása: a játék a `motor_accel1` felvételbe a sebességsáv szerint 0 / 1,38 / 3,35 / 6,81 másodpercnél lép be, ezért a csere ugyanígy emelkedjen.
 - Mindegyik hívás eredménye `true`; az azonos `id`-jű autót / karosszériát felülírja. Legfeljebb 16 autó,
-  48 karosszéria, 96 festés.
+  48 karosszéria, 1024 festés (egy autóhoz vagy karosszériához legfeljebb 256 jelenik meg).
 
 ## 6c. A garázs (1.15)
 
@@ -637,7 +637,7 @@ Az `rc.registerTrack` a mod egy pályáját adja a Gyors verseny oldalához, a j
 - `map` (1.14): a verseny képernyőjének térképe, `{picture = "<textúra>", points = {{x, z, u, v}, {x, z, u, v}, {x, z, u, v}}}`: egy kép a mod `Textures` mappájában (512 x 512, mint a játék saját `trackmap_<n>` képei; a verseny ennek egy, az autó körüli ablakát mutatja) és a pálya három helye (x, z méterben) a képen elfoglalt helyükkel (u, v: 0 .. 1 a bal felső saroktól). A három pont affin leképezést ad, ezért nem eshetnek egy egyenesre. `map` nélkül a verseny nem mutat térképet.
 - (1.14) A `picture`, `loading`, `shots` és `map.picture` textúraneve a mod `Textures` mappája alatti almappát is megnevezhet: a `"maps\cuba_pic"` (vagy `"maps/cuba_pic"`) a `Textures/maps/cuba_pic.png`.
 
-Az `rc.startRace{track = "<id>"}` az azonosítójával indít el egy hozzáadott pályát. A hozzáadott pályák nincsenek benne a Bajnokságban, a Szellemversenyben és a többjátékos oldalakon, és nem készül róluk rekord vagy statisztika.
+Az `rc.startRace{track = "<id>"}` az azonosítójával indít el egy hozzáadott pályát. A hozzáadott pályák nincsenek benne a Bajnokságban és a többjátékos oldalakon, és nem készül róluk rekord vagy statisztika. A Szellemverseny felkínálja őket (2026-12-10 óta); a Multicar szellemek a `Saves\GhostRecords\Mods\<id>\` mappába kerülnek.
 
 ### A mod saját modelljei (1.11)
 

@@ -531,10 +531,10 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - **`rc.registerBody`**: inne nadwozie na istniejącym podwoziu: `car` to jeden z samochodów gry albo `id` dodanego
   samochodu. Jeździ jak ten samochód.
 - **`rc.registerSkin`**: jeszcze jedno malowanie. Samo `car`: dla własnego nadwozia samochodu; `body`: dla dodanego
-  nadwozia. `texture2` to druga (B) tekstura Buggy i Warhammera z gry, których nadwozia mają dwie.
+  nadwozia. `texture2` to druga (B) tekstura Buggy i Warhammera z gry, których nadwozia mają dwie. W lobby gry sieciowej przycisk „Next skin” strony Car setup przechodzi też przez zarejestrowane skiny (od 2026-12-10); gracz, który ma ten sam skin (te same nazwy tekstur), widzi go na tym samochodzie, pozostali pierwsze malowanie samochodu.
 - Wybór samochodu w Szybkim wyścigu pokazuje samochody gry, każdy z dodanymi do niego nadwoziami, potem dodane
   samochody z ich nadwoziami. Wiersz **Skin** pod podglądem wybiera malowanie („-" = malowanie z profilu gracza).
-  Wybory nie są zapisywane. Gra sieciowa i podzielony ekran używają samochodów gry; garaż i mistrzostwa
+  Wybory nie są zapisywane. Strona Wyścigu z duchem też je oferuje (od 2026-12-10); twój duch jedzie twoim samochodem. Gra sieciowa i podzielony ekran używają samochodów gry; garaż i mistrzostwa
   także samochodów i nadwozi zarejestrowanych z `price` (1.15, rozdział 6c).
 - `file` to baza sceny (`.sb`) w modzie z modelami `<model>`, `<model>LOD1` .. `<model>LOD3`: cały samochód
   (podwozie i nadwozie), także dla nadwozia. Obiekty modelu odpowiadają obiektom samochodu bazowego
@@ -546,7 +546,7 @@ rc.registerSkin{car = "Buggy", name = "Blue", texture = "myskin_a", texture2 = "
 - Napęd odrzutowy (dla samochodu z silnikami odrzutowymi, jak CCCP z gry na PS2): podanie `jetForceForward` w `physics` włącza go dla tego samochodu. Działa według kodu gry z PS2 i **tylko w powietrzu** (gdy żadne koło nie dotyka ziemi); na ziemi samochód jedzie na kołach jak każdy inny. W powietrzu: samochód leci tam, gdzie jest skierowany (boczny znos zanika w czasie `jetSideDecayTime`), gaz pcha go wzdłuż poziomego kursu siłą `jetForceForward` (wsteczny połową), skręt pcha siłą `jetForceRotate` przy bocznym silniku (w odległości `jetLeverLen`), aż moment pędu skrętu osiągnie `jetMaxYawImpulse`, a samochód jest obracany do poziomu (kurs zostaje) z prędkością do 160 stopni na sekundę, więc ląduje na kołach. Siły nie są mnożone przez masę samochodu. Przyjmowane, ale nieużywane (odczytany kod PS2 też ich nie używa): `jetStabYawSpeed`, `jetStabRollSpeed`, `jetStabRollAngle`, `jetRotateMinSpeed`, `jetCoeffSand`, `jetCoeffGrass`; `jetPitchDecayTime` to stara nazwa `jetSideDecayTime`. `jetGravitySpeed = {..}` razem z `jetGravity = {..}` (do sześciu punktów, rosnące prędkości w km/h) uzależniają grawitację samochodu od prędkości, jak w samochodzie z PS2 (grawitacja gry to 10); samochód skacze wtedy wyżej i dalej.
 - Dźwięki (1.7), dla `rc.registerCar` i `rc.registerBody`: `sound = "Overkill" | "Buggy" | "Warhammer"` (lub 1 .. 3) wybiera, zestawu dźwięków silnika którego samochodu gry używa samochód (domyślnie: bazowego); `sounds = {motor_accel1 = "mycar_accel", ...}` odtwarza pojedyncze dźwięki z plików moda: klucz to nazwa dźwięku gry (nazwy Overkilla działają dla każdego zestawu: `motor_accel1`, `motor_engine`, `motor_idle`, `motor_off`, `motor_reverse`, `motor_decel1` .. `3`, `motor_accel1_ws`, `motor_engine_ws`, `motor_decel1_ws`, `Motor_flying2`, `Motor_flying_end2`, `car_boost`, `car_boost_end`, `car_flying`, `car_landing`, `car_break`, `car_cdt_*`, `car_surf_*`, `car_hit_*`), wartość to nazwa pliku bez rozszerzenia w folderze `Sound` moda (`Sound/mycar_accel.wav`). Brakujący plik trafia do dziennika i gra własny dźwięk gry. Karoseria bez ustawień dźwięku brzmi jak jej samochód. Używa ich tylko samochód gracza (przeciwnicy dzielą wspólne dźwięki AI). Silnik nie zmienia wysokości tonu: gra wchodzi w nagranie `motor_accel1` w 0 / 1,38 / 3,35 / 6,81 s według zakresu prędkości, więc zamiennik powinien narastać tak samo.
 - Każde wywołanie zwraca `true`; samochód / nadwozie o tym samym `id` jest zastępowane. Najwyżej 16 samochodów,
-  48 nadwozi, 96 malowań.
+  48 nadwozi, 1024 malowań (dla jednego auta lub nadwozia wyświetlanych jest najwyżej 256).
 
 ## 6c. Garaż (1.15)
 
@@ -629,7 +629,7 @@ rc.registerTrack{id = "tutorial", name = {en = "Tutorial", hu = "Oktatópálya"}
 - `map` (1.14): mapa ekranu wyścigu, `{picture = "<tekstura>", points = {{x, z, u, v}, {x, z, u, v}, {x, z, u, v}}}`: obraz w folderze `Textures` moda (512 x 512 jak własne `trackmap_<n>` gry; wyścig pokazuje jego wycinek wokół auta) i trzy miejsca poziomu (x, z w metrach) z ich miejscami na obrazie (u, v: 0 .. 1 od lewego górnego rogu). Trzy punkty tworzą odwzorowanie afiniczne, więc nie mogą leżeć na jednej prostej. Bez `map` wyścig nie pokazuje mapy.
 - (1.14) Nazwy tekstur `picture`, `loading`, `shots` i `map.picture` mogą wskazywać podfolder w `Textures` moda: `"maps\cuba_pic"` (lub `"maps/cuba_pic"`) to `Textures/maps/cuba_pic.png`.
 
-`rc.startRace{track = "<id>"}` uruchamia dodaną trasę po jej identyfikatorze. Dodanych tras nie ma w Mistrzostwach, Wyścigu z duchem ani na stronach gry wieloosobowej; nie są dla nich prowadzone rekordy ani statystyki.
+`rc.startRace{track = "<id>"}` uruchamia dodaną trasę po jej identyfikatorze. Dodanych tras nie ma w Mistrzostwach ani na stronach gry wieloosobowej (Wyścig z duchem oferuje je od 2026-12-10, duchy Multicar trafiają do `Saves\GhostRecords\Mods\<id>\`); nie są dla nich prowadzone rekordy ani statystyki.
 
 ### Modele moda (1.11)
 
