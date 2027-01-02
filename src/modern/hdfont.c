@@ -1,24 +1,27 @@
-/* Modern (not in the original): high-resolution pages for the bitmap fonts (RcCarsRe.ini [Display] HdFont).
+/* Modern (not in the original): high-resolution pages for the bitmap fonts (RcCarsRe.ini [Display] HdFont and
+ * HdFontBold). Smash20 is the original's regular/body face; Smash26 is its bold/display face.
  *
  * The Smash20 / Smash26 pages are white letters without anti-aliasing with a black shadow one pixel to the right
- * and down. For every glyph of a page this draws the same character of a TrueType font (GDI, anti-aliased) into a
- * page K times larger: the letter stretched onto the original fill's box, the shadow the same shape moved by the
- * original's offset. The layout (cells, widths, texel coordinates) stays the original's, so the menus do not move by
- * a pixel; only the texture the glyph quads sample changes (font.c drawGlyph), drawn with bilinear filtering. */
+ * and down. For every glyph of a page this draws the same character of a TrueType font (GDI, anti-aliased on Windows;
+ * stb_truetype on other platforms) into a page K times larger: the letter stretched onto the original fill's box,
+ * the shadow the same shape moved by the original's offset. Game-font bytes are decoded with langCodePage() before
+ * looking up the Unicode glyph. The layout (cells, widths, texel coordinates) stays the original's, so the menus do
+ * not move by a pixel; only the texture the glyph quads sample changes (font.c drawGlyph), drawn with bilinear filtering. */
 #include <math.h>
 #include <string.h>
 #include "gm.h"
 #include "mem.h"
 #include "rhw.h"
 #include "font.h"
+#include "gamefont.h"
 #include "modern.h"
 
 unsigned langCodePage(void);        /* lang.c */
 
 #ifndef _WIN32
 /* (Linux) the characters through stb_truetype (third_party\stb_headers, public domain / MIT) instead of GDI: the
- * font file of the HdFont name from fontconfig (`fc-match`), else <exe folder>\fonts\<name>.ttf; the game's bytes
- * in the language's code page (lang.c langCodePage) */
+ * regular/bold font file from fontconfig (`fc-match`), else <exe folder>\fonts\<name>[ Bold].ttf; the game's bytes
+ * as the language's code page (langCodePage), just as on Windows. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "plat.h"
@@ -56,9 +59,9 @@ static int darkInk(const imPIXEL *p)
 /* the character drawn white on black at REF pixels high */
 static int drawChar(HDC dc, unsigned char *bits, int bw, int bh, unsigned char c, GLYPHBMP *g)
 {
-    char s[2];
     int x, y;
 #ifndef _WIN32
+    char s[2];
     TTCTX *t = (TTCTX *)dc;
     char u[8];
     unsigned cpt = c, k;
@@ -88,11 +91,17 @@ static int drawChar(HDC dc, unsigned char *bits, int bw, int bh, unsigned char c
     }
 #else
     RECT r;
-    s[0] = (char)c;
-    s[1] = 0;
+    WCHAR wc = (WCHAR)c;
+    if (c >= 0x80) {
+        char byte = (char)c;
+        /* The game stores glyph indexes in its language code page (e.g. CP1251), not the system ACP.
+         * TextOutA would reinterpret the byte using the Windows machine's ANSI code page. */
+        if (MultiByteToWideChar(langCodePage(), 0, &byte, 1, &wc, 1) != 1)
+            return 0;
+    }
     SetRect(&r, 0, 0, bw, bh);
     FillRect(dc, &r, (HBRUSH)GetStockObject(BLACK_BRUSH));
-    TextOutA(dc, REF / 4, REF / 4, s, 1);
+    TextOutW(dc, REF / 4, REF / 4, &wc, 1);
     GdiFlush();
 #endif
     g->w = bw;
@@ -236,19 +245,33 @@ static int hdK(void)
     return K < 2 ? 2 : K > 8 ? 8 : K;
 }
 
-/* the font's HD pages from the TrueType family (RcCarsRe.ini HdFont); 0 when off or failed (the original pages
- * stay in use) */
+/* The original keeps two independent Smash page sets: Smash20 is used for ordinary/body text, Smash26 for
+ * headings and emphasized text. Preserve that selection by choosing the family from the FONT object itself. */
+static const char *hdFamily(const FONT *f, int *bold)
+{
+    static const char off[] = "off";
+    *bold = f == g_fontSmash26;
+    if (*bold) {
+        if (!_stricmp(g_modern.hdFontBold, off))
+            return "";
+        return g_modern.hdFontBold[0] ? g_modern.hdFontBold : g_modern.hdFont;
+    }
+    return g_modern.hdFont;
+}
+
+/* the font's HD pages from the matching regular/bold TrueType family; 0 when off or failed (original pages stay) */
 #ifndef _WIN32
-/* the font file of a family name: fontconfig's answer, else <exe folder>\fonts\<name>.ttf; NULL none */
-static unsigned char *ttfLoad(const char *family, char *file, int size)
+/* the font file of a family name: fontconfig's regular/bold match, else <exe folder>\fonts\<name>[ Bold].ttf */
+static unsigned char *ttfLoad(const char *family, int bold, char *file, int size)
 {
     char cmd[300], exe[MAX_PATH], *slash;
-    FILE *f;
+    FILE *f = NULL;
     unsigned char *d = NULL;
     long n;
     file[0] = 0;
     if (!strpbrk(family, "\"'`$;|&<>")) {
-        snprintf(cmd, sizeof(cmd), "fc-match -f '%%{file}' '%s' 2>/dev/null", family);
+        snprintf(cmd, sizeof(cmd), "fc-match -f '%%{file}' '%s%s' 2>/dev/null", family,
+                 bold ? ":style=Bold" : "");
         if ((f = popen(cmd, "r")) != NULL) {
             if (!fgets(file, size, f))
                 file[0] = 0;
@@ -259,8 +282,14 @@ static unsigned char *ttfLoad(const char *family, char *file, int size)
         platExePath(exe, sizeof(exe));
         if ((slash = strrchr(exe, '\\')) != NULL)
             slash[1] = 0;
-        snprintf(file, size, "%sfonts\\%s.ttf", exe, family);
-        f = platFopen(file, "rb");
+        if (bold) {
+            snprintf(file, size, "%sfonts\\%s Bold.ttf", exe, family);
+            f = platFopen(file, "rb");
+        }
+        if (!f) {
+            snprintf(file, size, "%sfonts\\%s.ttf", exe, family);
+            f = platFopen(file, "rb");
+        }
     }
     if (!f)
         return NULL;
@@ -281,23 +310,28 @@ int fontMakeHd(FONT *f)
     unsigned char *bits;
     GLYPHBMP gb;
     char file[MAX_PATH];
-    int p, ok = 0, bw = REF * 2, bh = REF * 2, K, asc, desc, gap;
-    if (!f || !g_modern.hdFont[0])
+    const char *family;
+    int bold, p, ok = 0, bw = REF * 2, bh = REF * 2, K, asc, desc, gap;
+    if (!f)
+        return 0;
+    family = hdFamily(f, &bold);
+    if (!family[0])
         return 0;
     K = hdK();
     memset(&t, 0, sizeof(t));
-    t.ttf = ttfLoad(g_modern.hdFont, file, sizeof(file));
+    t.ttf = ttfLoad(family, bold, file, sizeof(file));
     if (!t.ttf || !stbtt_InitFont(&t.info, t.ttf, stbtt_GetFontOffsetForIndex(t.ttf, 0))) {
-        logMsg("HdFont: no font file for %s (fc-match / fonts folder): the original pages stay", g_modern.hdFont);
+        logMsg("HdFont: no %s font file for %s (fc-match / fonts folder): the original pages stay",
+               bold ? "bold" : "regular", family);
         free(t.ttf);
         f->hdK = 0;
         return 0;
     }
-    logMsg("HdFont: %s from %s", g_modern.hdFont, file);
+    logMsg("HdFont: %s face %s from %s", bold ? "bold" : "regular", family, file);
     t.scale = stbtt_ScaleForMappingEmToPixels(&t.info, (float)REF);     /* (CreateFont's -REF: the em height) */
     stbtt_GetFontVMetrics(&t.info, &asc, &desc, &gap);
     t.ascent = (int)(asc * t.scale + 0.5f);
-    t.cp = langCodePage();
+    t.cp = langCodePage();          /* use the same mapping as the game's text and Smash font pages */
     bits = (unsigned char *)memCalloc((size_t)bw * bh, 4);
     gb.cov = (unsigned char *)memCalloc((size_t)bw * bh, 1);
     gb.sat = (double *)memCalloc((size_t)(bw + 1) * (bh + 1), sizeof(double));
@@ -321,9 +355,12 @@ int fontMakeHd(FONT *f)
     HFONT font, oldFont;
     unsigned char *bits = NULL;
     GLYPHBMP gb;
-    int p, ok = 0, bw = REF * 2, bh = REF * 2, K;
-    unsigned cp = langCodePage();   /* (the bytes of the game's texts; GDI reads them by the font's character set) */
-    if (!f || !g_modern.hdFont[0])
+    const char *family;
+    int bold, p, ok = 0, bw = REF * 2, bh = REF * 2, K;
+    if (!f)
+        return 0;
+    family = hdFamily(f, &bold);
+    if (!family[0])
         return 0;
     K = hdK();                      /* (the factor when the font is made; a later change: fontHdRefresh) */
     dc = CreateCompatibleDC(NULL);
@@ -334,9 +371,11 @@ int fontMakeHd(FONT *f)
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&bits, NULL, 0);
-    font = CreateFontA(-REF, 0, 0, 0, FW_NORMAL, 0, 0, 0, cp == 1250 ? EASTEUROPE_CHARSET :
-                       cp == 1251 ? RUSSIAN_CHARSET : ANSI_CHARSET, OUT_TT_ONLY_PRECIS, CLIP_DEFAULT_PRECIS,
-                       ANTIALIASED_QUALITY, DEFAULT_PITCH, g_modern.hdFont);
+    /* Unicode TextOutW below can address glyphs outside the machine's ANSI code page. DEFAULT_CHARSET lets GDI
+     * choose the requested TrueType family without pinning it to that system code page; the face role selects
+     * normal or bold weight while HdFont / HdFontBold select the family. */
+    font = CreateFontA(-REF, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_ONLY_PRECIS,
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, family);
     gb.cov = (unsigned char *)memCalloc((size_t)bw * bh, 1);
     gb.sat = (double *)memCalloc((size_t)(bw + 1) * (bh + 1), sizeof(double));
     if (dc && bmp && font && bits && gb.cov && gb.sat) {
@@ -344,8 +383,9 @@ int fontMakeHd(FONT *f)
         oldBmp = (HBITMAP)SelectObject(dc, bmp);
         oldFont = (HFONT)SelectObject(dc, font);
         GetTextFaceA(dc, sizeof(face), face);
-        if (_stricmp(face, g_modern.hdFont))
-            logMsg("HdFont: %s is not installed, Windows gives %s", g_modern.hdFont, face);
+        if (_stricmp(face, family))
+            logMsg("HdFont: %s face %s is not installed, Windows gives %s", bold ? "bold" : "regular", family, face);
+        logMsg("HdFont: %s face %s", bold ? "bold" : "regular", face);
         SetTextColor(dc, RGB(255, 255, 255));
         SetBkMode(dc, TRANSPARENT);
         for (p = 0; p < 4; p++)

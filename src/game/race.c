@@ -186,8 +186,8 @@ static int raceProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *se
     case 5:
     case 6:
         return 1;
-    case GMP_INIT_MAP: {                /* 0x4a4840 case 0x6b: the laps kept in 1 .. 20 (else 5), the checkpoints of
-                                         * the level's model, the arrows' reset 0x4e8fc0, the `car_reset` volumes
+    case GMP_INIT_MAP: {                /* 0x4a4840 case 0x6b: Quick Race / network laps 1 .. 99, local split-screen 1 .. 20
+                                         * (else 5); the level's checkpoints, the arrows' reset 0x4e8fc0, the `car_reset` volumes
                                          * 0x5096e0. Not rebuilt as such: the list of the level's '$CAR' INSTs
                                          * 0x4a5340 (at most 6, the "Player" one's place and direction kept), which
                                          * only mode 0 (no menu reaches it) turns into racers (0x4a5430 case 0); the
@@ -196,7 +196,9 @@ static int raceProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *se
         int mode = gsGetMode(), ok;
         if (!self || !map)
             return 1;
-        if ((mode == 1 || mode == 7 || mode == 8 || mode == 9) && (gsGetLaps() < 1 || gsGetLaps() > 20))
+        if ((mode == 1 || mode == 7 || mode == 8) && (gsGetLaps() < 1 || gsGetLaps() > 99))
+            gsSetLaps(5);
+        else if (mode == 9 && (gsGetLaps() < 1 || gsGetLaps() > 20))
             gsSetLaps(5);
         ok = raceLoadCheckpoints(map->model ? map->model : map->root);
         raceArrowReset(0);
@@ -350,8 +352,8 @@ int plrTrackOpen(PLAYER *p, int track)
     return ok & (access <= p->score);
 }
 
-/* @ 0x4e0520  the race the menus chose can start: a player, a track 0 .. 9 open to them, 1 .. 20 laps fitting the
- * mode, a car 0 .. 2 they have (not needed for the ghost races) */
+/* @ 0x4e0520  the race the menus chose can start: a player, a track 0 .. 9 open to them, 1 .. 99 laps in Quick Race /
+ * network, 1 .. 20 otherwise (still subject to the mode's fixed count), a car 0 .. 2 they have (not needed for ghosts) */
 int raceVerify(void)
 {
     PLAYER *p = plrGetCurrent();
@@ -370,7 +372,7 @@ int raceVerify(void)
         logErr("Gm_file verify race: track is closed");
         return 0;
     }
-    if (laps < 1 || laps > 20) {
+    if (laps < 1 || ((mode == 1 || mode == 7 || mode == 8) ? laps > 99 : laps > 20)) {
         logErr("Gm_file verify race: incorrect nLaps");
         return 0;
     }

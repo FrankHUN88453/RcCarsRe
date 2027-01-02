@@ -231,8 +231,10 @@ the menus' bottom left, `include\version.h`), `AntiAlias` (off, fxaa, msaa2, msa
 multisampled scene target resolved into the back buffer, or an FXAA pass, in `src\render\d3d8emu.c`), `FpsLimit`
 (original: the original's Sleep timer, about 64 fps; off: no cap; a number: that many fps from a high-resolution
 timer; with anything but original the frame time is measured by QueryPerformanceCounter and kept as a float), `VSync`
-(on, off, game), `HdFont` (an installed TrueType family, Impact by default, or off: the menus' Smash20 / Smash26
-letters redrawn into pages 2 x UiScale times larger (UiScale=auto: the factor when the font is made), each letter fitted to the original's box with its shadow, so
+(on, off, game), `HdFont` / `HdFontBold` (installed TrueType families for the regular Smash20 and bold Smash26 faces; HdFontBold
+empty inherits HdFont; each face may be switched off independently; Windows uses normal/bold GDI weights and Linux
+asks fontconfig for regular/bold variants; the default family is Impact), the menus' letters redrawn into pages
+2 x UiScale times larger (UiScale=auto: the factor when the font is made), each letter fitted to the original's box with its shadow, so
 the layout stays the original's; `src\modern\hdfont.c`), `Shadows` (original: the original's blob under the
 players' cars; off; realtime: a shadow map of the dynamic objects, `src\modern\rtshadow.c`, with `ShadowMapSize`,
 `ShadowRange`, `ShadowAzimuth`, `ShadowElevation`, `ShadowDir`, `ShadowAmbient`, `ShadowBias`), `CreatureShadows`

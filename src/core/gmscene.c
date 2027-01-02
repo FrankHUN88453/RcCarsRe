@@ -364,6 +364,10 @@ static void drawView(R3D_CAMERA *cam, int index)
     int fog, i, moved = 0;
     unsigned c;
     R3D_CAMERA saved;
+    /* GMP_RENDER is a shared broadcast for the scene and the 2D HUD. Suspend the fitted UI canvas for the entire
+     * world-camera pass: realtime reflection cameras, the sun/lens flare and projected screen-space effects all
+     * need the physical target coordinates, not the UI's 4:3 offset. */
+    r2dUiSuspendBegin();
 #ifdef RC_NATIVE_RENDER
     if (nloadBusy()) {              /* (the warm-up's hidden views have places of their own: no test aid moves them) */
         saved = *cam;
@@ -459,6 +463,7 @@ static void drawView(R3D_CAMERA *cam, int index)
         reflViewEnd(index);
     if (moved)
         *cam = saved;
+    r2dUiSuspendEnd();
 }
 
 #ifdef RC_NATIVE_RENDER

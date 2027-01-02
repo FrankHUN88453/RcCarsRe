@@ -24,7 +24,7 @@
  *    7 ("JOIN"); a client starts when it has 7 and every slot (0x3f6); the start 0x4da6d0 (WAIT 1 on the host, the
  *    session's track / laps / the own car, the level with "NetEntry"); joins / leaves as chat lines (0x4ee8 ..
  *    0x4eea, net id 6); the session lost (0x3eb): box 0x4f09 / 0x4f0b / 0x4f0c / 0x4f0a;
- *  - its Race summary page 0x4dc410 (dlgWAITPLAYERS_RACESUM, 0x4dc700 from the table 0x570488): laps 3 / 5 / 7 and the
+ *  - its Race summary page 0x4dc410 (dlgWAITPLAYERS_RACESUM, 0x4dc700 from the table 0x570488): laps 1 .. 99 and the
  *    track (the host chooses, 0x4dcb30; the change is announced 2 s later, 0x400: 0x4ef6 / 0x4ef7), the players'
  *    table (0x4dd020: name in the chat colour, car, booster / engine / tyres, ready), the chat box and its line
  *    (0x1455: "%s>%s" in the player's colour, net id 6), the host's Kick 0x1456 (0x4982b0, not oneself: 0xa79b).
@@ -506,7 +506,7 @@ static int crNotify(GMPGROUP *g, GMPADDR *from, GMPADDR *self)
             const char *v = getenv("RCCARSRE_TRACK");
             if (v && v[0] >= '0' && v[0] <= '9' && !v[1])
                 g_netSet.track = v[0] - '0';
-            if ((v = getenv("RCCARSRE_NETLAPS")) != NULL && atoi(v) >= 1 && atoi(v) <= 7)
+            if ((v = getenv("RCCARSRE_NETLAPS")) != NULL && atoi(v) >= 1 && atoi(v) <= 99)
                 g_netSet.laps = atoi(v);
         }
         gmRaceNetLocal(plrGetCurrent());
@@ -1335,10 +1335,12 @@ static int rsCreate(GMPGROUP *g)
                 gmrEnumSetup(a, t->text & 0xffff, NULL, 0.5f, 1);
             else
                 gmrEnumSetup(a, (UINT_PTR)"", NULL, 0.0f, 1);
-            if (t->id == RS_LAPS) {         /* 0x4dcf90 */
-                gmrEnumAdd(a, (UINT_PTR)"3", 3);
-                gmrEnumAdd(a, (UINT_PTR)"5", 5);
-                gmrEnumAdd(a, (UINT_PTR)"7", 7);
+            if (t->id == RS_LAPS) {         /* 0x4dcf90; the network session accepts 1 .. 99 laps */
+                char lapsText[4];
+                for (i = 1; i <= 99; i++) {
+                    _snprintf(lapsText, sizeof(lapsText), "%d", i);
+                    gmrEnumAdd(a, (UINT_PTR)lapsText, i);
+                }
             } else
                 /* (modern, 2026-12-04: the added tracks after the game's ten, track 10 + n = the item's index;
                  * gmnet.c sends their id as 'MTRK') */
@@ -1652,12 +1654,13 @@ static void pageChat(GMPADDR *edit, const char *text)
 }
 
 /* ================= Car setup 0x4daf80 (dlgWAITPLAYERS_CARSETUP) =================
- * The player's car, booster, engine and tires (enums 0x14b4 .. 0x14b7), the chat box and line, "Next skin" in the
- * dialog's slot 7 (0x271c), the car preview of the garage's block (0x49ee70 with the split screen's place 0x14b4,
- * 0x49efd0 with the chosen parts). The original resets the car to the first (0x4a7cb0(0)) whenever the page opens
- * and makes the four enums unselectable (0x43f5a0(.., 0)), so only the skin can be changed there: the enum takes no
- * click without the selectable flag (0x4b63e0). Modern [Network] NetCarChoice=1 (the default): the car stays, the
- * enums can be used, and a choice outside the host's Car restrictions is taken back to the nearest allowed one. */
+ * The player's car, booster, engine and tires (enums 0x14b4 .. 0x14b7), the chat box and line, and the Skin enum
+ * (0x14ba) below the three upgrade rows; the car preview of the garage's block (0x49ee70 with the split screen's
+ * place 0x14b4, 0x49efd0 with the chosen parts). The original resets the car to the first (0x4a7cb0(0)) whenever
+ * the page opens and makes the four original enums unselectable (0x43f5a0(.., 0)); modern [Network] NetCarChoice=1
+ * (the default): the car stays, the enums can be used, and a choice outside the host's Car restrictions is taken
+ * back to the nearest allowed one. The Skin enum replaces the original one-way "Next skin" button and lives only
+ * for this page (created and destroyed with its widgets). */
 #define CS_BOOST 0x14b4
 #define CS_RESON 0x14b5
 #define CS_TIRES 0x14b6
@@ -1668,12 +1671,18 @@ static void pageChat(GMPADDR *edit, const char *text)
 static const LAYOUTKEY s_csKeys[] = {                                   /* 0x570320 */
     {CS_BOOST, GMR_ENM, "enumBoost", 0xa7f8}, {CS_RESON, GMR_ENM, "enumReson", 0xa7f9},
     {CS_TIRES, GMR_ENM, "enumTires", 0xa7fa}, {CS_CAR, GMR_ENM, "enumCar", 0}, {CS_CHAT, GMR_CHA, "chat", 0},
-    {CS_EDIT, GMR_EDT, "editChat", 0}, {CS_SKIN, GMR_BTN, "none", 0x271c}, {0, 0, NULL, 0}};
+    {CS_EDIT, GMR_EDT, "editChat", 0}, {CS_SKIN, GMR_ENM, "enumSkin", 0}, {0, 0, NULL, 0}};
 static const int s_csParts[3] = {CS_BOOST, CS_RESON, CS_TIRES};         /* 0x5703a0 */
 static int s_csSkin;                /* 0x14aa2b8 the skin shown (the page's own, from 0) */
 static int s_csLook = -1;           /* (modern: the added car / body chosen, modcars.c look; -1 / 0 .. 2 none) */
 static unsigned s_csChanged;        /* 0x14aa3bc 1 the car, 2 a part changed (announced by 0x400) */
 static char s_csTitle[0x20];        /* 0x14aa2bc */
+static char s_csSkinNames[MODSKIN_LOOK_MAX][64];
+
+static int csSkinCount(int look, int car)
+{
+    return look > 2 ? modSkinCount(look) : carPaintCount(car, 0) ? modSkinCount(car) : 0;
+}
 
 /* @ 0x4dbb20  an enum's items: the parts' default / level 1 .. 3 (value = the text id), the cars in the order
  * Road Rage, Warhammer, Tornado Buggy (value = the car) */
@@ -1718,13 +1727,15 @@ static int csEnumItems(GMPADDR *a)
     return 1;
 }
 
-/* @ 0x4dba90  the places (every widget but the button) */
+/* @ 0x4dba90  the places of the page widgets */
 static int csLayout(GMPGROUP *g)
 {
     const LAYOUTKEY *t;
     for (t = s_csKeys; t->key; t++) {
         GMPADDR *a;
-        if (t->cls == GMR_BTN)
+        /* Skin is a page-local fourth row placed relative to the game's Tires row; the original Settings file
+         * has no enumSkin entry. All other widgets retain their original dialog layout. */
+        if (t->id == CS_SKIN)
             continue;
         if (!(a = find(g, t->cls, t->id)) || !gmrDialogLayout(a, "dlgWAITPLAYERS_CARSETUP", t->key))
             return 0;
@@ -1753,24 +1764,46 @@ static int csCreate(GMPGROUP *g)
             gmrEditSetEmpty(a, 0x1c);
             gmrEditSetMax(a, 0x3c);
             break;
-        case GMR_BTN:
-            if (t->id == CS_SKIN) {
-                gmrDialogButton(g, 7, t->text & 0xffff, CS_SKIN, 1, 1, 0);
-                gmpSendMsg(gmrDialogSlotButton(g, 7), 0x267, NULL, NULL);
-            }
-            break;
         case GMR_CHA:
             member(g, GMR_CHA, CS_CHAT, 6);
             break;
         case GMR_ENM:
             a = member(g, GMR_ENM, t->id, 0x2006);
-            if (t->text)
-                gmrEnumSetup(a, t->text & 0xffff, NULL, 0.5f, 0);
-            csEnumItems(a);
+            if (t->id == CS_SKIN) {
+                static const char *const label[4] = {"Skin", "Fest\xe9s", "\xd1\xea\xe8\xed", "Malowanie"};
+                int lang = luaLangIndex();
+                if (lang < 0 || lang > 3)
+                    lang = 0;
+                gmrEnumSetup(a, (UINT_PTR)label[lang], NULL, 0.5f, 1);
+            } else {
+                if (t->text)
+                    gmrEnumSetup(a, t->text & 0xffff, NULL, 0.5f, 0);
+                csEnumItems(a);
+            }
             break;
         }
     }
     csLayout(g);
+    {
+        /* Continue the three upgrade rows' vertical rhythm. Deriving the Skin row from Tires keeps it aligned even
+         * when the game's dialog layout or UI scale changes, without adding a global Settings entry. */
+        GMPADDR *tires = find(g, GMR_ENM, CS_TIRES), *reson = find(g, GMR_ENM, CS_RESON);
+        GMPADDR *skin = find(g, GMR_ENM, CS_SKIN);
+        float r[4], q[4], h, gap;
+        if (!tires || !skin)
+            return 0;
+        gmpGetRect(tires, r);
+        h = r[3] - r[1];
+        gap = h * 0.18f;
+        if (reson) {
+            gmpGetRect(reson, q);
+            if (r[1] > q[3])
+                gap = r[1] - q[3];
+        }
+        r[1] = r[3] + gap;
+        r[3] = r[1] + h;
+        gmpSetRect(skin, r);
+    }
     chatSetupWidget(find(g, GMR_CHA, CS_CHAT), 1, g_fontSmash20, 0x100001, 7, 7, 0x10000, 10.0f, 1);     /* framed */
     if (!g_netCfg.carChoice) {          /* (the original; modern NetCarChoice keeps them selectable) */
         gmpGroupSetSelectable(g, find(g, GMR_ENM, CS_BOOST), 0);
@@ -1786,7 +1819,7 @@ static void csDestroy(GMPGROUP *g)
 {
     const LAYOUTKEY *t;
     for (t = s_csKeys; t->key; t++)
-        gmpDestroyAddressPtr(t->cls == GMR_BTN ? gmrDialogSlotButton(g, 7) : find(g, t->cls, t->id));
+        gmpDestroyAddressPtr(find(g, t->cls, t->id));
 }
 
 /* (modern) the preview of an added car / body: its menu instance with the parts and its own paint `skin` */
@@ -1806,6 +1839,31 @@ static int csSkinOut(int car)
     int reg = modSkinNetId(s_csLook > 2 ? s_csLook : car, s_csSkin, id);
     gmRaceNetSetSkinId(reg ? id : NULL);
     return reg ? 0 : s_csSkin;
+}
+
+/* The network Car setup's Skin enum mirrors the Quick race's list, but starts at paint 1 rather than its
+ * profile-paint placeholder. The widget is owned by this page and is rebuilt when the selected look changes. */
+static void csSkinFill(GMPGROUP *g, int look)
+{
+    GMPADDR *a = find(g, GMR_ENM, CS_SKIN);
+    int i, n = csSkinCount(look, look > 2 ? modLookBase(look) : look);
+    if (!a)
+        return;
+    gmrEnumClear(a);
+    if (n > MODSKIN_LOOK_MAX)
+        n = MODSKIN_LOOK_MAX;
+    for (i = 0; i < n; i++) {
+        modSkinName(look, i, s_csSkinNames[i], sizeof(s_csSkinNames[i]));
+        gmrEnumAdd(a, (UINT_PTR)s_csSkinNames[i], i);
+    }
+    if (n <= 0) {
+        s_csSkin = 0;
+        gmrEnumAdd(a, (UINT_PTR)"-", 0);
+    } else {
+        if (s_csSkin < 0 || s_csSkin >= n)
+            s_csSkin = 0;
+        gmrEnumSelectValue(a, s_csSkin, 0);
+    }
 }
 
 static void csPreview(GMPGROUP *g, int look, int car, const int *v, int skin)
@@ -1840,8 +1898,15 @@ static int csShow(GMPGROUP *g)
     s_csLook = modCarForNet(gmRaceNetGetLook(0), car);
     if (s_csLook > 2 && !modLookNetOk(s_csLook))
         s_csLook = -1;
-    if (s_csSkin >= modSkinCount(s_csLook > 2 ? s_csLook : car))
+    s_csSkin = gmRaceNetGetPart(0, 3);
+    if (gmRaceNetGetSkinId(0)[0]) {
+        int skin = modSkinNetFind(s_csLook > 2 ? s_csLook : car, gmRaceNetGetSkinId(0));
+        if (skin >= 0)
+            s_csSkin = skin;
+    }
+    if (s_csSkin < 0 || s_csSkin >= csSkinCount(s_csLook, car))
         s_csSkin = 0;
+    csSkinFill(g, s_csLook > 2 ? s_csLook : car);
     csSkinOut(car);                     /* (the record's skin id as the page shows it) */
     gmrCarsCommParts(g, car, v[1], v[0], v[2], s_csLook > 2 ? 0 : csGamePaint(), 1);
     csPreview(g, s_csLook, car, v, s_csSkin);
@@ -1920,6 +1985,7 @@ static int csRules(GMPGROUP *g)
         gmRaceNetSetLook("");
     }
     gmrEnumSelectValue(find(g, GMR_ENM, CS_CAR), s_csLook > 2 ? s_csLook : car, 1);
+    csSkinFill(g, s_csLook > 2 ? s_csLook : car);
     for (i = 0; i < 3; i++)
         gmrEnumSelectValue(find(g, GMR_ENM, s_csParts[i]), 0xa7fb + v[i], 1);
     gmrCarsCommParts(g, car, v[1], v[0], v[2], s_csLook > 2 ? 0 : csGamePaint(), 1);
@@ -1944,18 +2010,22 @@ static int csNotify(GMPGROUP *g, GMPADDR *from, const char *text)
         pageChat(from, text);
         return 1;
     }
-    if (id == CS_SKIN)
-        s_csSkin++;
     {
         int was = s_csLook;
         if (!csRead(g, &car, v))
             return 0;
         if (id == CS_CAR && s_csLook != was)
-            s_csSkin = 0;               /* (modern: another look starts on its first paint) */
+            s_csSkin = 0;               /* another look starts on its first paint */
     }
-    /* (0x49fd70 for the paint 0: 4 when the car's skins are loaded; modern: an added car's / body's own paints) */
-    n = s_csLook > 2 ? modSkinCount(s_csLook) : carPaintCount(car, 0) ? modSkinCount(car) : 0;   /* (+ the registered skins) */
-    s_csSkin = n ? s_csSkin % n : 0;    /* (rebuild: the original divides by it unchecked) */
+    /* The Skin enum value is the actual skin index. Other choices retain the previous skin unless the look changed. */
+    if (id == CS_SKIN)
+        s_csSkin = gmrEnumGetValue(from, gmrEnumGetIndex(from));
+    n = csSkinCount(s_csLook, car);
+    if (n > MODSKIN_LOOK_MAX)
+        n = MODSKIN_LOOK_MAX;
+    s_csSkin = n ? (s_csSkin >= 0 && s_csSkin < n ? s_csSkin : 0) : 0;
+    if (id == CS_CAR)
+        csSkinFill(g, s_csLook > 2 ? s_csLook : car);
     if (id != CS_CAR && s_csLook > 2)
         csPreview(g, s_csLook, car, v, s_csSkin);
     else if (id != CS_CAR) {
@@ -2032,7 +2102,6 @@ static int csProc(int msg, GMPADDR *from, void *param, GMPGROUP *g, GMPADDR *sel
         return 1;
     case 0x270:
         gmrCarsCommShow(g, 0);
-        gmpSendMsg(gmrDialogSlotButton(g, 7), 0x268, NULL, NULL);
         return 1;
     case 0x3e9:                         /* (modern NetCarChoice: the host's rules changed) */
         csRules(g);
@@ -2424,8 +2493,8 @@ static void lbLine(unsigned id, const char *name)
 }
 
 /* rebuild only, test aids (default off), no key or mouse input to the system:
- *  RCCARSRE_NETSETUP=<car>:<boost>:<reson>:<tires>[:<skin presses>]  3 s after the Car setup page opened its enums are
- *    set (as a step of the enum does: the value chosen, GMP_NOTIFY to the group) and "Next skin" pressed n times;
+ *  RCCARSRE_NETSETUP=<car>:<boost>:<reson>:<tires>[:<skin steps>]  3 s after the Car setup page opened its enums are
+ *    set (as a step of the enum does: the value chosen, GMP_NOTIFY to the group) and Skin stepped n times;
  *  RCCARSRE_NETRULE=<car 0..2>:<index 0 Disable, 1 Default .. 4 Level 3>  the same on the Car restrictions page;
  *  RCCARSRE_LOBBYPAGE=<page id hex>  3 s after the lobby opened, its page changes once as a tab button does;
  *  RCCARSRE_LOBBYTYPE=<seconds>:<text>  that long after the lobby opened, the page's chat line takes the focus (as a
@@ -2460,7 +2529,7 @@ static void lbPageAid(GMPGROUP *g, float dt)
         if (page == LB_CAR && (e = getenv("RCCARSRE_NETSETUP")) != NULL) {
             int v[5] = {0, 0, 0, 0, 0}, i;
             sscanf(e, "%d:%d:%d:%d:%d", &v[0], &v[1], &v[2], &v[3], &v[4]);
-            logMsg("RCCARSRE_NETSETUP: car %d, booster %d, engine %d, tires %d, %d x Next skin", v[0], v[1], v[2], v[3],
+            logMsg("RCCARSRE_NETSETUP: car %d, booster %d, engine %d, tires %d, %d x Skin step", v[0], v[1], v[2], v[3],
                    v[4]);
             if ((a = find(g, GMR_ENM, CS_CAR)) != NULL) {
                 gmrEnumSelectValue(a, v[0], 1);
@@ -2471,8 +2540,15 @@ static void lbPageAid(GMPGROUP *g, float dt)
                     gmrEnumSelectValue(a, 0xa7fb + v[1 + i], 1);
                     gmpGroupSendMsg(g, GMP_NOTIFY, NULL, a);
                 }
-            for (i = 0; i < v[4] && i < 8; i++)
-                gmpGroupSendMsg(g, GMP_NOTIFY, NULL, gmrDialogSlotButton(g, 7));
+            a = find(g, GMR_ENM, CS_SKIN);
+            for (i = 0; a && i < v[4] && i < 8; i++) {
+                int count = csSkinCount(s_csLook, gmRaceNetGetCar(0));
+                if (count < 1)
+                    break;
+                s_csSkin = (s_csSkin + 1) % count;
+                gmrEnumSelectValue(a, s_csSkin, 1);
+                gmpGroupSendMsg(g, GMP_NOTIFY, NULL, a);
+            }
         }
         if (page == LB_RESTR && (e = getenv("RCCARSRE_NETRULE")) != NULL) {
             int n = 0, idx = 0;

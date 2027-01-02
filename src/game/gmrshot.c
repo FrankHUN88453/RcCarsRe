@@ -323,14 +323,21 @@ int gmrShotListClear(GMPADDR *a)
     return 1;
 }
 
-/* @ 0x4b9b90  the thumbnail strips: left and right rectangles, a thumbnail's width and the space between */
+/* @ 0x4b9b90  the thumbnail strips: left and right rectangles, a thumbnail's width and the space between.
+ * The original 4:3 bounds are extended into the wide-screen side areas; the draw loops naturally add as many
+ * full-size neighbours as fit, without shrinking the thumbnails or changing the large central picture. */
 int gmrShotListSetStrips(GMPADDR *a, const float *left, const float *right, float width, float space)
 {
     GMRSHOTS *s = shots(a);
+    float edge = width > 1e-6f ? r2dUiEdgeFractionX() : 0.0f;
     if (!s)
         return 0;
     memcpy(s->left, left, sizeof(s->left));
     memcpy(s->right, right, sizeof(s->right));
+    if (edge > 0.0f) {
+        s->left[0] -= edge;
+        s->right[2] += edge;
+    }
     s->thumbW = width;
     s->space = space;
     return 1;

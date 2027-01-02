@@ -177,8 +177,8 @@ int resultsLapRecord(void)
  * cash and the score, the track's best place, the best prize (PLAYERTRACK + 0x2c: the prize as a float, 2e6 none),
  * and a win on track 9 makes the champion (0x14a43c8). Then the profile is saved (Saves\Players only).
  * Kept quirk: the best race's parts are copied from the car the track's best lap was set with (+0x168, 0x4c5888), not
- * from the car just raced. Rebuild difference: with 20 laps the original writes the race record one past races[19],
- * over the track's totals and the next track's best lap (0x4c5841); the rebuild skips that record. */
+ * from the car just raced. The legacy profile has only races[0..19], so a 20 .. 99-lap race has no per-count best-time
+ * slot; its totals, play time, race count, distance and any applicable prize are still recorded. */
 void resultsRecordProfile(void)
 {
     PLAYER *p;
@@ -193,7 +193,7 @@ void resultsRecordProfile(void)
     rec = *r;                                   /* 0x4ea310: a copy of the record */
     track = gsGetTrack();
     laps = gsGetLaps();
-    if (track < 0 || track >= 10 || laps < 0 || laps >= 20) {  /* (the original indexes without a check) */
+    if (track < 0 || track >= 10 || laps < 0 || laps > 99) {
         logLevel(2, "RACE: profile: track %i / %i laps not recorded (0x4c57c0)\n", track, laps);
         return;
     }

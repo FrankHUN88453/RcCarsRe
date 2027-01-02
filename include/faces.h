@@ -5,7 +5,7 @@
 #include "csi.h"
 #include "tex.h"
 
-int facesLoadSys(void);                                 /* 0x4e57d0 (FacesPath *.tga, the textures) */
+int facesLoadSys(void);                                 /* FacesPath *.tga; same-stem mod .csi / .png / .dds overrides */
 void facesFree(void);
 int facesReload(void);              /* rebuild only: the mods' live reload (the system faces read again) */
 const csiPICTURE *faceFind(const char *name);           /* 0x4e5b80(name, 0) */

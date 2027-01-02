@@ -545,11 +545,17 @@ void gmFrameTick(void)
 #ifdef RC_NATIVE_RENDER
             menu3dDraw();                           /* (native renderer: the mod's 3D scene behind the menus, when one shows) */
 #endif
+            r2dUiBegin();                           /* modern: one logical 4:3 canvas for every built-in 2D UI pass */
             gmpBroadcastMsg(GMP_RENDER, NULL, GMPB_SORTED | GMPB_VISIBLE);
+            /* Lua HUD coordinates are defined over the physical screen (800x600 virtual units), not the
+             * fitted 4:3 canvas used by the built-in interface. Restore physical dimensions only for this draw. */
+            r2dUiSuspendBegin();
             luaModsDraw();                          /* (modern Lua) the scripts' HUD texts, images, rectangles */
-            if (g_modern.showFps && !luaFxHudHidden())  /* (modern Lua rc.hud(false) hides it too) */
+            r2dUiSuspendEnd();
+            if (g_modern.showFps && !luaFxHudHidden())  /* (modern Lua rc.hud(false)) */
                 fpsDraw();
-            if (g_dev)                              /* (modern developer mode: viewer, collision, overlay) */
+            r2dUiEnd();                             /* restore the physical render size before non-UI developer tools */
+            if (g_dev)
                 devDraw();
         } else
             gmpSendMsgId(GMP_FOURCC('G', 'R', 'N', 'D'), 0, GMP_RENDER, NULL, NULL);

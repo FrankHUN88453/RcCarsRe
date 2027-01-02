@@ -11,11 +11,12 @@
  *  - 0x4e5c70(i, picture): an AI's face into `*AIPlayer<i>`, i = 1 .. 5 (from the racers' setup 0x4a5430).
  *  - 0x4e5cf0(i): the texture of index i (0: `*DefaultPlayer`), read by the results table (0x4c48e0).
  *
- * Interim: the original's image library (0x447930 / 0x447a20 / 0x4424a0 / 0x445390) is replaced by a small TGA
- * reader for the shipped faces (uncompressed or RLE true colour, 24 / 32 bits) into ARGB8888; the folders' *.jpg
- * are not read (the original does not read them either: the mask is *.tga). The system faces are loaded at the
- * first race setup, `*DefaultPlayer` is filled there too (the original: at 0x4e85b0 whenever the current player
- * changes); the message box "face1.tga file can't be found" (0x195) is a log line. */
+ * The rebuilt loader reads the original TGA list (uncompressed or RLE true colour, 24 / 32 bits) at any useful
+ * portrait resolution. The old 128 x 256 restriction was a reconstruction-only check in loadFiles(), not a CSI or
+ * renderer limit: the game's texture path already carries width / height from the CSI header. For a face named
+ * `face1.tga`, a mod may supply `FacesSys\face1.csi`, `.png` or `.dds`; the mod layer resolves the virtual `.csi`
+ * request and converts PNG / DDS to an ARGB8888 CSI with mip levels. The original TGA still supplies the face-list
+ * entry and its stable name. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,9 +27,13 @@
 #include "tex.h"
 #include "faces.h"
 #include "placeholder.h"
+#include "modfs.h"
+#include "modconv.h"
 
 #define FACES_MAX 0x14              /* 0x4e5991: at most 20 system faces */
 #define AI_FACES 5
+#define FACE_MAX_SIDE 16384          /* the renderer texture limit */
+#define FACE_MAX_PIXELS (8u * 1024u * 1024u) /* allow 2K x 4K portraits without unbounded allocations */
 
 typedef struct FACE {               /* 0x108 bytes in the original: the file's path, the image */
     char name[0x104];
@@ -42,14 +47,17 @@ static csiPICTURE *s_phFace;        /* rebuild only: the placeholder when there 
 static TEXTURE *s_texPlayer;        /* 0x14acaa8 *DefaultPlayer */
 static TEXTURE *s_texAI[AI_FACES + 1];  /* 0x14ab5f4 .. *AIPlayer1 .. */
 
-/* Interim for 0x447930 ..: a TGA file (types 2 / 10, 24 / 32 bits) as an ARGB8888 picture, top row first */
+/* The system-face TGA path: uncompressed / RLE true colour, 24 / 32 bits, any sensible resolution. TGA's
+ * dimensions become the CSI dimensions; imgMakeCsi also builds the mip chain used by the renderer. */
 static csiPICTURE *tgaLoad(const char *path)
 {
-    unsigned size = 0, pos, w, h, bpp, x, y, n = 0, total;
-    unsigned char *buf = (unsigned char *)tioLoadFile(path, &size), *px;
+    unsigned size = 0, pos, w, h, bpp, x, y, n = 0, total, k;
+    unsigned char *buf = (unsigned char *)tioLoadFile(path, &size), *px = NULL;
+    unsigned char *levels[1];
     csiPICTURE *pic = NULL;
-    csiHEADER hd;
-    int type, top;
+    void *csi = NULL;
+    unsigned csiSize = 0;
+    int type, top, right, alphaBits, ok = 1;
     if (!buf)
         return NULL;
     if (size < 18)
@@ -59,52 +67,107 @@ static csiPICTURE *tgaLoad(const char *path)
     h = buf[14] | (unsigned)buf[15] << 8;
     bpp = buf[16] / 8;
     top = (buf[17] & 0x20) != 0;
-    pos = 18 + buf[0];
-    if ((type != 2 && type != 10) || (bpp != 3 && bpp != 4) || !w || !h || buf[1])
+    right = (buf[17] & 0x10) != 0;
+    alphaBits = buf[17] & 0x0f;
+    pos = 18u + buf[0];
+    if ((type != 2 && type != 10) || (bpp != 3 && bpp != 4) || !w || !h || buf[1] || pos > size ||
+        w > FACE_MAX_SIDE || h > FACE_MAX_SIDE || (unsigned long long)w * h > FACE_MAX_PIXELS)
         goto done;
-    memset(&hd, 0, sizeof(hd));
-    hd.width = w;
-    hd.height = h;
-    hd.mips = 1;
-    csiHeaderApplyFormat(&hd, CSI_ARGB8888);
-    pic = csiCreateImage(&hd);
-    if (!pic)
-        goto done;
-    px = pic->mip[0];
     total = w * h;
+    px = (unsigned char *)memAlloc((size_t)total * 4);
+    if (!px)
+        goto done;
     while (n < total) {
-        unsigned count = 1, raw = 1, k;
+        unsigned count = 1, raw = 1;
         if (type == 10) {
-            if (pos >= size)
+            if (pos >= size) {
+                ok = 0;
                 break;
+            }
             count = (buf[pos] & 0x7f) + 1u;
             raw = !(buf[pos] & 0x80);
             pos++;
         }
         for (k = 0; k < count && n < total; k++, n++) {
-            const unsigned char *s;
-            unsigned char *d;
+            const unsigned char *src;
+            unsigned char *dst;
             if (k == 0 || raw) {
-                if (pos + bpp > size) {
-                    n = total;
+                if (pos > size || bpp > size - pos) {
+                    ok = 0;
                     break;
                 }
-                s = buf + pos;
+                src = buf + pos;
                 pos += bpp;
             } else
-                s = buf + pos - bpp;
+                src = buf + pos - bpp;
             x = n % w;
-            y = top ? n / w : h - 1 - n / w;
-            d = px + ((size_t)y * w + x) * 4;
-            d[0] = s[0];                        /* B G R (A): the bytes of 0xAARRGGBB */
-            d[1] = s[1];
-            d[2] = s[2];
-            d[3] = bpp == 4 ? s[3] : 0xff;
+            y = n / w;
+            if (!top)
+                y = h - 1 - y;
+            if (right)
+                x = w - 1 - x;
+            dst = px + ((size_t)y * w + x) * 4;
+            dst[0] = src[0];
+            dst[1] = src[1];
+            dst[2] = src[2];
+            dst[3] = bpp == 4 && alphaBits ? src[3] : 0xff;
         }
+        if (!ok)
+            break;
     }
+    if (!ok || n != total)
+        goto done;
+    levels[0] = px;
+    csi = imgMakeCsi((int)w, (int)h, levels, 1, &csiSize);
+    if (!csi)
+        goto done;
+    pic = csiLoadPictureMem((const unsigned char *)csi, csiSize);
 done:
+    memFree(csi);
+    memFree(px);
     memFree(buf);
     return pic;
+}
+
+/* A system face is requested by its original .tga name, but mods can stand in for its virtual .csi path with a
+ * .csi, .png or .dds of the same stem. The mod file is decoded by the existing texture conversion pipeline. */
+static csiPICTURE *faceLoad(const char *path)
+{
+    char csiPath[MAX_PATH];
+    char *dot, *slash;
+    unsigned size = 0;
+    void *data;
+    csiPICTURE *pic;
+    if (modsOn()) {
+        lstrcpynA(csiPath, path, sizeof(csiPath));
+        dot = strrchr(csiPath, '.');
+        slash = strrchr(csiPath, '\\');
+        {
+            char *forward = strrchr(csiPath, '/');
+            if (!slash || (forward && forward > slash))
+                slash = forward;
+        }
+        if (dot && (!slash || dot > slash)) {
+            lstrcpynA(dot, ".csi", (int)(sizeof(csiPath) - (size_t)(dot - csiPath)));
+            data = modsLoad(csiPath, &size);
+            if (data) {
+                pic = csiLoadPictureMem((const unsigned char *)data, size);
+                memFree(data);
+                if (pic) {
+                    unsigned long long pixels = (unsigned long long)pic->h.width * pic->h.height;
+                    if (pic->h.width <= FACE_MAX_SIDE && pic->h.height <= FACE_MAX_SIDE && pixels <= FACE_MAX_PIXELS) {
+                        logLevel(5, "faces: %s replaced by a mod image (%u x %u)\n", path, pic->h.width,
+                                 pic->h.height);
+                        return pic;
+                    }
+                    logLevel(2, "faces: mod image for %s is too large (%u x %u), original TGA is used\n", path,
+                             pic->h.width, pic->h.height);
+                    csiDestroyImage(pic);
+                }
+            }
+        }
+    }
+    return tgaLoad(path);
 }
 
 static int faceCompare(const void *a, const void *b)       /* 0x4e5da0 */
@@ -124,16 +187,9 @@ static void loadFiles(void)
         for (i = 0; s_nFaces < FACES_MAX && tioFindFile(mask, i, name); i++) {
             _snprintf(path, sizeof(path), "%s\\%s", dir, name);
             path[sizeof(path) - 1] = 0;
-            s_faces[s_nFaces].pic = tgaLoad(path);
+            s_faces[s_nFaces].pic = faceLoad(path);
             if (!s_faces[s_nFaces].pic) {
                 logLevel(2, "faces: %s could not be read\n", path);
-                continue;
-            }
-            if (s_faces[s_nFaces].pic->h.width != 0x80 || s_faces[s_nFaces].pic->h.height != 0x100) {
-                /* 0x4e589b / 0x4e58a8: only 128 x 256 pictures are taken (tgaLoadHeader) */
-                logLevel(2, "faces: %s is not 128 x 256, skipped\n", path);
-                csiDestroyImage(s_faces[s_nFaces].pic);
-                s_faces[s_nFaces].pic = NULL;
                 continue;
             }
             lstrcpynA(s_faces[s_nFaces].name, name, sizeof(s_faces[s_nFaces].name));

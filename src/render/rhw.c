@@ -12,8 +12,15 @@
 #include "rhw.h"
 #include "modern.h"
 #include "geom.h"
+#include "rend.h"
 
 int g_screenW = 640, g_screenH = 480;   /* 0x564840 */
+static int s_physicalW = 640, s_physicalH = 480;
+static int s_uiDepth, s_uiActive;
+static int s_uiSuspendDepth, s_uiSuspendW, s_uiSuspendH, s_uiSuspendActive;
+static int s_uiSavedW, s_uiSavedH;
+static int s_uiPhysicalW, s_uiPhysicalH;
+static int s_uiCanvasW, s_uiCanvasH, s_uiLeft, s_uiTop;
 static const float s_fullUV[4] = {0.0f, 0.0f, 1.0f, 1.0f};     /* 0x564850 */
 
 static RHWDRIVER s_d3d11;
@@ -514,12 +521,207 @@ int rhwSetGamma(float gamma)
 
 /* ---- 2D ---- */
 
+/* The original interface was laid out for 4:3. A wide render target therefore gets a centred 4:3 logical canvas;
+ * its pixel coordinates are translated to the physical target when 2D polygons are submitted. Keeping the logical
+ * dimensions during the render broadcast also means pixel-sized fonts, hit tests and normalized rectangles all use
+ * the same coordinate system. The physical dimensions remain available outside the scoped UI pass. */
+void r2dUiCanvas(int w, int h, int *canvasW, int *canvasH, int *offsetX, int *offsetY)
+{
+    int cw = w, ch = h, x = 0, y = 0;
+    if (g_modern.uiAspectFix && !g_modern.vr && w > 0 && h > 0) {
+        if ((long long)w * 3 > (long long)h * 4) {
+            cw = (int)((long long)h * 4 / 3);
+            x = (w - cw) / 2;
+        } else {
+            ch = (int)((long long)w * 3 / 4);
+            y = (h - ch) / 2;
+        }
+        if (cw < 1)
+            cw = 1;
+        if (ch < 1)
+            ch = 1;
+    }
+    if (canvasW)
+        *canvasW = cw;
+    if (canvasH)
+        *canvasH = ch;
+    if (offsetX)
+        *offsetX = x;
+    if (offsetY)
+        *offsetY = y;
+}
+
+int r2dUiBegin(void)
+{
+    if (s_uiDepth++)
+        return s_uiActive;
+    s_uiSavedW = g_screenW;
+    s_uiSavedH = g_screenH;
+    s_uiPhysicalW = g_screenW;
+    s_uiPhysicalH = g_screenH;
+    r2dUiCanvas(s_uiPhysicalW, s_uiPhysicalH, &s_uiCanvasW, &s_uiCanvasH, &s_uiLeft, &s_uiTop);
+    s_uiActive = (s_uiCanvasW != s_uiPhysicalW || s_uiCanvasH != s_uiPhysicalH || s_uiLeft || s_uiTop);
+    if (s_uiActive) {
+        g_screenW = s_uiCanvasW;
+        g_screenH = s_uiCanvasH;
+    }
+    return s_uiActive;
+}
+
+void r2dUiEnd(void)
+{
+    if (!s_uiDepth)
+        return;
+    if (--s_uiDepth)
+        return;
+    if (s_uiActive) {
+        g_screenW = s_uiSavedW;
+        g_screenH = s_uiSavedH;
+    }
+    s_uiActive = 0;
+    s_uiLeft = s_uiTop = 0;
+}
+
+/* Some passes inside the main GMP_RENDER broadcast must use physical-screen coordinates: the 3D scene and
+ * full-width overlays such as the Lua mods' HUD. A suspend disables fitted-canvas mapping and restores the physical
+ * target dimensions; nested scopes share one suspend, and the logical UI dimensions are restored afterwards. */
+void r2dUiSuspendBegin(void)
+{
+    if (!s_uiDepth || s_uiSuspendDepth++)
+        return;
+    s_uiSuspendW = g_screenW;
+    s_uiSuspendH = g_screenH;
+    s_uiSuspendActive = s_uiActive;
+    if (s_uiActive) {
+        g_screenW = s_physicalW;
+        g_screenH = s_physicalH;
+        s_uiActive = 0;
+    }
+}
+
+void r2dUiSuspendEnd(void)
+{
+    if (!s_uiSuspendDepth || --s_uiSuspendDepth)
+        return;
+    if (s_uiSuspendActive) {
+        g_screenW = s_uiSuspendW;
+        g_screenH = s_uiSuspendH;
+        s_uiActive = 1;
+    }
+}
+
+int r2dUiActive(void)
+{
+    return s_uiActive;
+}
+
+int r2dUiOffsetX(void)
+{
+    return s_uiActive ? s_uiLeft : 0;
+}
+
+int r2dUiOffsetY(void)
+{
+    return s_uiActive ? s_uiTop : 0;
+}
+
+/* Edge-anchored menu pieces, screenshot strips and race HUD widgets use a virtual display wider than the
+ * fitted 4:3 canvas. UiEdgeAspect=auto uses the whole physical target; a fixed ratio caps that width (for example
+ * 16:9 on a 32:9 monitor). Coordinates remain in logical-canvas units and are also used by hit tests. */
+static void r2dUiEdgeMetrics(float *edge, float *scale)
+{
+    int w = s_physicalW > 0 ? s_physicalW : g_screenW;
+    int h = s_physicalH > 0 ? s_physicalH : g_screenH;
+    int cw, ch;
+    float physicalAspect, targetAspect, targetW, sx = 1.0f, ex = 0.0f;
+    r2dUiCanvas(w, h, &cw, &ch, NULL, NULL);
+    if (w <= 0 || h <= 0 || cw <= 0 || ch <= 0 || cw >= w)
+        goto done;
+    physicalAspect = (float)w / (float)h;
+    if (physicalAspect <= 4.0f / 3.0f)
+        goto done;
+    targetAspect = g_modern.uiEdgeAspect > 0.0f ? g_modern.uiEdgeAspect : physicalAspect;
+    if (targetAspect < 4.0f / 3.0f)
+        targetAspect = 4.0f / 3.0f;
+    if (targetAspect > physicalAspect)
+        targetAspect = physicalAspect;
+    targetW = (float)ch * targetAspect;
+    if (targetW > (float)w)
+        targetW = (float)w;
+    if (targetW < (float)cw)
+        targetW = (float)cw;
+    sx = targetW / (float)cw;
+    ex = (sx - 1.0f) * 0.5f;
+done:
+    if (edge)
+        *edge = ex;
+    if (scale)
+        *scale = sx;
+}
+
+/* Horizontal inset in logical-canvas units, limited by Display/UiEdgeAspect. */
+float r2dUiEdgeFractionX(void)
+{
+    float edge;
+    r2dUiEdgeMetrics(&edge, NULL);
+    return edge;
+}
+
+/* Horizontal scale from a full-screen normalized layout into the capped virtual display. */
+float r2dUiScaleX(void)
+{
+    float scale;
+    r2dUiEdgeMetrics(NULL, &scale);
+    return scale;
+}
+
+/* The HUD may extend beyond the fitted 4:3 canvas (for example, edge-anchored race widgets). Its clipping
+ * viewport must therefore use the physical render target even while g_screenW/H describe the logical canvas. */
+void r2dUiPhysicalSize(int *w, int *h)
+{
+    if (w)
+        *w = s_physicalW;
+    if (h)
+        *h = s_physicalH;
+}
+
+/* The logical canvas is also needed outside the render scope: message-box members are created on a screen push,
+ * and enum hit regions are evaluated from the physical mouse dispatcher between UI render passes. */
+void r2dUiLogicalSize(int *w, int *h)
+{
+    int cw, ch;
+    r2dUiCanvas(s_physicalW, s_physicalH, &cw, &ch, NULL, NULL);
+    if (w)
+        *w = cw;
+    if (h)
+        *h = ch;
+}
+
+/* Convert a physical mouse position into fractions of the logical canvas. Outside the viewport returns 0. */
+int r2dUiMapPoint(int x, int y, float *out)
+{
+    int cw, ch, left, top;
+    if (!out || s_physicalW <= 0 || s_physicalH <= 0)
+        return 0;
+    r2dUiCanvas(s_physicalW, s_physicalH, &cw, &ch, &left, &top);
+    /* Horizontal menu controls are deliberately allowed to extend into the pillarbox bars. Map those mouse
+     * positions to fractions outside [0, 1] so their expanded hit rectangles remain clickable; ordinary central
+     * widgets still cannot match them. Vertical letterbox bars have no edge-anchored menu controls. */
+    if (x < 0 || x >= s_physicalW || y < top || y >= top + ch) {
+        out[0] = out[1] = -1.0f;
+        return 0;
+    }
+    out[0] = (float)(x - left) / (float)cw;
+    out[1] = (float)(y - top) / (float)ch;
+    return 1;
+}
+
 /* @ 0x471310  the original also allocates a 0x234-byte block (0x405d00) that nothing reads */
 int r2dInit(int w, int h)
 {
-    g_screenW = w;
-    g_screenH = h;
-    modernUiScaleUpdate(w, h);      /* modern: UiScale=auto follows the render size (nothing with a fixed UiScale) */
+    g_screenW = s_physicalW = w;
+    g_screenH = s_physicalH = h;
+    modernUiScaleUpdate(w, h);      /* modern: UiScale=auto follows the logical UI canvas when UiAspectFix is on */
     return 1;
 }
 
@@ -531,8 +733,8 @@ void r2dTerm(void)
 /* @ 0x471360 */
 void r2dSetScreen(int w, int h)
 {
-    g_screenW = w;
-    g_screenH = h;
+    g_screenW = s_physicalW = w;
+    g_screenH = s_physicalH = h;
 }
 
 /* @ 0x471380 */
@@ -611,29 +813,42 @@ static void quad(RENDVERTEX *v, float x0, float y0, float x1, float y1, unsigned
     v[0].color = v[1].color = v[2].color = v[3].color = color;
 }
 
+static int uiFullRect(const float *rect)
+{
+    return s_uiActive && rect && rect[0] == 0.0f && rect[1] == 0.0f && rect[2] == 1.0f && rect[3] == 1.0f;
+}
+
 /* @ 0x471490  a filled rectangle without texture, or its outline (flags & 1) */
 void r2dRect(const float *rect, unsigned color, unsigned flags)
 {
     static const float noUV[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     RENDVERTEX v[4];
     RENDMAT m;
-    quad(v, (float)g_screenW * rect[0], (float)g_screenH * rect[1], (float)g_screenW * rect[2],
-         (float)g_screenH * rect[3], color, noUV);
+    int full = uiFullRect(rect);
+    quad(v, full ? 0.0f : (float)g_screenW * rect[0], full ? 0.0f : (float)g_screenH * rect[1],
+         full ? (float)s_uiPhysicalW : (float)g_screenW * rect[2],
+         full ? (float)s_uiPhysicalH : (float)g_screenH * rect[3], color, noUV);
     memset(&m, 0, sizeof(m));
     m.flags = blendFlags(flags);
     rendSetState(&m);
+    if (full)
+        rendUiAspectBypass(1);
     if (flags & 1) {
         rendLine(&v[0], &v[1], NULL);
         rendLine(&v[1], &v[2], NULL);
         rendLine(&v[2], &v[3], NULL);
         rendLine(&v[3], &v[0], NULL);
+        if (full)
+            rendUiAspectBypass(0);
         return;
     }
     rendPoly(4, v, NULL);
+    if (full)
+        rendUiAspectBypass(0);
 }
 
 static void sprite(float x0, float y0, float x1, float y1, TEXTURE *tex, unsigned color, unsigned flags,
-                   const float *uv)
+                   const float *uv, int full)
 {
     RENDVERTEX v[4];
     RENDMAT m;
@@ -644,18 +859,24 @@ static void sprite(float x0, float y0, float x1, float y1, TEXTURE *tex, unsigne
     m.slot[0] = 0;
     quad(v, x0, y0, x1, y1, color, uv ? uv : s_fullUV);
     rendSetState(&m);
+    if (full)
+        rendUiAspectBypass(1);
     rendPoly(4, v, NULL);
+    if (full)
+        rendUiAspectBypass(0);
 }
 
 /* @ 0x471610  a textured rectangle in screen fractions; uv NULL: the whole texture */
 void r2dSprite(const float *rect, TEXTURE *tex, unsigned color, unsigned flags, const float *uv)
 {
-    sprite((float)g_screenW * rect[0], (float)g_screenH * rect[1], (float)g_screenW * rect[2],
-           (float)g_screenH * rect[3], tex, color, flags, uv);
+    int full = uiFullRect(rect);
+    sprite(full ? 0.0f : (float)g_screenW * rect[0], full ? 0.0f : (float)g_screenH * rect[1],
+           full ? (float)s_uiPhysicalW : (float)g_screenW * rect[2],
+           full ? (float)s_uiPhysicalH : (float)g_screenH * rect[3], tex, color, flags, uv, full);
 }
 
 /* @ 0x471790  the same in pixels */
 void r2dSpritePixels(const float *rect, TEXTURE *tex, unsigned color, unsigned flags, const float *uv)
 {
-    sprite(rect[0], rect[1], rect[2], rect[3], tex, color, flags, uv);
+    sprite(rect[0], rect[1], rect[2], rect[3], tex, color, flags, uv, 0);
 }

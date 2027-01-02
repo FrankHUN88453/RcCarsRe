@@ -398,7 +398,8 @@ void devViewerDraw(void)
         camSetFovY(s_cam, 50.0f, (float)g_screenH / (float)(g_screenW > 0 ? g_screenW : 1));
         camSetViewport(s_cam, 0.0f, 0.0f, (float)g_screenW, (float)g_screenH);
         devViewerCamera(s_cam);
-        rhwClearRect(1, 1, 0xff5a5f66u, 0, 0, g_screenW, g_screenH);
+        rhwClearRect(1, 1, 0xff5a5f66u, (int)s_cam->vpX, (int)s_cam->vpY,
+                     (int)(s_cam->vpX + s_cam->vpW), (int)(s_cam->vpY + s_cam->vpH));
         rendCamBegin(s_cam);
     } else {
         R3D_CAMERA *v = viewCount() > 0 ? viewGet(0) : NULL;

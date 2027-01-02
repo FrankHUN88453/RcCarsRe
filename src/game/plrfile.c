@@ -17,6 +17,7 @@
 #include "mem.h"
 #include "tio.h"
 #include "csi.h"
+#include "modconv.h"
 #include "players.h"
 #include "saves.h"
 
@@ -191,6 +192,33 @@ static void readTrack(TIOHANDLE *h, const TIOCHUNK *parent, PLAYER *p, int index
     }
 }
 
+#define PLR_FACE_MAX_SIDE 16384
+#define PLR_FACE_MAX_PIXELS (8u * 1024u * 1024u)
+
+/* The .scp format stores one pixel level only. Rebuild mip levels after reading a high-resolution ARGB portrait,
+ * rather than keeping zero-filled mip pointers from the CSI header. */
+static void playerFaceMakeMips(PLAYER *p)
+{
+    unsigned char *levels[1];
+    unsigned size = 0;
+    void *data;
+    csiPICTURE *mipped;
+    if (!p || !p->face || csiHeaderCheckFormat(&p->face->h) != CSI_ARGB8888 ||
+        p->face->h.width > PLR_FACE_MAX_SIDE || p->face->h.height > PLR_FACE_MAX_SIDE ||
+        (unsigned long long)p->face->h.width * p->face->h.height > PLR_FACE_MAX_PIXELS)
+        return;
+    levels[0] = p->face->mip[0];
+    data = imgMakeCsi((int)p->face->h.width, (int)p->face->h.height, levels, 1, &size);
+    if (!data)
+        return;
+    mipped = csiLoadPictureMem((const unsigned char *)data, size);
+    memFree(data);
+    if (mipped) {
+        csiDestroyImage(p->face);
+        p->face = mipped;
+    }
+}
+
 /* @ 0x4e78b0  one profile; NULL when it cannot be read. A .scp that cannot be read is deleted and its .bak read in
  * its place (rebuild: only inside the Saves folder, savesMayWrite). */
 PLAYER *plrLoadFile(const char *path)
@@ -228,7 +256,14 @@ PLAYER *plrLoadFile(const char *path)
             case 0x1422:
                 if (c.extra == 0xa0) {
                     tiohbRead(h, &hd, 1, 0xa0);
-                    p->face = csiCreateImage(&hd);
+                    /* A profile's 0x1423 chunk stores only the base level (mip 0), even when its source
+                     * portrait came from a PNG / DDS mod with a full mip chain. */
+                    hd.mips = 1;
+                    if (hd.width && hd.height && hd.width <= PLR_FACE_MAX_SIDE && hd.height <= PLR_FACE_MAX_SIDE &&
+                        (unsigned long long)hd.width * hd.height <= PLR_FACE_MAX_PIXELS && hd.bpp >= 1 && hd.bpp <= 4)
+                        p->face = csiCreateImage(&hd);
+                    else
+                        tioWarning("Player face size %u x %u is outside the supported range", hd.width, hd.height);
                 } else {
                     tioWarning("Wrong face header chunk %08X len %i", 0x1422, c.extra);
                     tiohbSeek(h, (int)c.end, SEEK_SET);
@@ -268,6 +303,8 @@ PLAYER *plrLoadFile(const char *path)
     if (!err) {
         if (!p->face)
             p->face = plrDefaultFace();     /* 0x4e5ae0(1): a copy of the default system face */
+        else
+            playerFaceMakeMips(p);
         return p;
     }
     if (p->face)
@@ -357,9 +394,12 @@ int plrSaveFile(const char *path, PLAYER *p)
     p->value27e0 = gsGetValue();
     tiohbChWriteString(tioGetHandle(), 0x4021, p->name);     /* the original passes the current handle here */
     if (p->face) {
+        csiHEADER faceHeader = p->face->h;
         int n;
+        /* The profile format writes only mip 0 in 0x1423; keep its embedded CSI header consistent. */
+        faceHeader.mips = 1;
         tiohbWriteChunk(h, &c, 0x1422, 0xa0);
-        tiohbWrite(h, &p->face->h, 1, 0xa0);
+        tiohbWrite(h, &faceHeader, 1, 0xa0);
         tiohbUpdateChunk(h, &c);
         n = (int)(p->face->h.height * p->face->h.width);
         tiohbWriteChunk(h, &c, 0x1423, p->face->h.bpp * (unsigned)n);

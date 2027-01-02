@@ -667,7 +667,7 @@ static void hostCommand(NETPLAYER *from, const char *line)
     } else if (!_stricmp(cmd, "laps")) {
         i = atoi(rest);
         if (!gmRaceNetSetLaps(i))
-            reply(from, "[SERVER] laps 1 .. 7");
+            reply(from, "[SERVER] laps 1 .. 99");
         else
             reply(from, "[SERVER] %i laps", i);
     } else if (!_stricmp(cmd, "mode")) {        /* modern (game modes in the network): the mods' modes by their id */

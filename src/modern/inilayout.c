@@ -56,8 +56,11 @@ static const INIROW s_row[] = {
 #endif
     {"Display", "DpiScale", "1", "0 = original window size, 1 = follows the monitor's scaling"},
     {"Display", "UiScale", "auto", "size of the menus: auto, or 0.5 to 8 (1 = original)"},
+    {"Display", "UiAspectFix", "1", "1 = preserve UI proportions (race HUD parts follow UiEdgeAspect), 0 = stretch UI"},
+    {"Display", "UiEdgeAspect", "auto", "maximum aspect ratio for edge-anchored menu items, screenshot strips and race HUD: auto, 4:3, 16:9, 21:9, 32:9"},
     {"Display", "HudScale", "0.8", "size of the race display: 0.25 to 2 (1 = original)"},
-    {"Display", "HdFont", "Impact", "an installed font for sharp letters, off = the original pixel font"},
+    {"Display", "HdFont", "Impact", "regular menu font (Smash20): an installed TrueType family, off = original"},
+    {"Display", "HdFontBold", "", "bold menu font (Smash26): an installed TrueType family, empty = HdFont, off = original"},
 
     {"Graphics", "TexQual", "0", "textures: 0 = high, 1 = medium, 2 = low, -1 = the game's own setting"},
     {"Graphics", "TexThreads", "auto", "threads that load the mods' textures: auto, or 1 to 65"},

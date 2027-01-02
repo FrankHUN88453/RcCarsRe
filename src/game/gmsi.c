@@ -59,8 +59,8 @@ static void dispatch(const int *pos, int event, GMPADDR *self)
     top = gmpGetTopScreen();
     if (gmpGroupIsBusy(top))
         return;
-    p[0] = (float)pos[0] / (float)g_screenW;
-    p[1] = (float)pos[1] / (float)g_screenH;
+    if (!r2dUiMapPoint(pos[0], pos[1], p))
+        p[0] = p[1] = -1.0f;        /* the cursor is outside the fitted UI canvas */
     hit = gmpGroupHitTest(top, p, 0);
     old = gmpGetFocus(1);
     if (hit != old) {

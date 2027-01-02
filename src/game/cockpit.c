@@ -689,7 +689,9 @@ static void cockpitSplitDraw(void)
         return;
     px = PX(1.0) / (double)(float)g_screenW;   /* (the original's pixels; modern: times UiScale, 1 = the original) */
     py = PX(1.0) / (double)(float)g_screenH;
-    rhwClearRect(1, 1, 0, 0, (int)v0->vpH, g_screenW, (int)v1->vpY);
+    rhwClearRect(1, 1, 0, (int)(v0->vpX < v1->vpX ? v0->vpX : v1->vpX), (int)v0->vpH,
+                 (int)((v0->vpX + v0->vpW) > (v1->vpX + v1->vpW) ? (v0->vpX + v0->vpW) : (v1->vpX + v1->vpW)),
+                 (int)v1->vpY);
     box[0] = (float)(s_splitBoxX - 30.0f * px);
     box[1] = (float)(0.5f - 32.0f * py);
     box[2] = (float)(30.0f * px + s_splitBoxX);
@@ -764,15 +766,16 @@ int cockpitSwitch(const char *name)
 static R3D_CAMERA *s_arrowCam;      /* 0x149e55c */
 static R3D_CAMERA *s_cockCam;       /* 0x149e5e0 the cockpit's own camera: its pass holds the cockpit's draw */
 
-/* @ 0x4af170 message 0x84 (the class camera's part)  its viewport the whole screen (0x564830 through 0x471380) */
+/* @ 0x4af170 message 0x84 (the class camera's part). The cockpit's 2D sprites can be edge-anchored outside
+ * the fitted 4:3 canvas, so the camera's clip viewport must cover the physical target, not just that canvas.
+ * The separate 3D direction-arrow camera keeps its own fitted viewport in arrowCamSettings(). */
 static void cockCamWindow(void)
 {
-    static const float full[4] = {0.0f, 0.0f, 1.0f, 1.0f};         /* 0x564830 */
-    float r[4];
+    int w, h;
     if (!s_cockCam)
         return;
-    r2dToScreen(full, r);
-    camSetViewport(s_cockCam, r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    r2dUiPhysicalSize(&w, &h);
+    camSetViewport(s_cockCam, 0.0f, 0.0f, (float)w, (float)h);
 }
 static R3DINST *s_arrowInst;        /* 0x149e578 */
 static R3DOBJ *s_arrowObj[2];       /* 0x149e534 `extru9`, 0x149e530 `extru9_3` */
@@ -825,7 +828,7 @@ static void arrowCamSettings(void)
         r2dToScreen(r, px);
         /* modern, HudScale: the arrow's viewport about the bottom edge's middle, as its brackets */
         hudScaleRect(0.5f, 1.0f, &px[0], &px[1], &px[2], &px[3]);
-        camSetViewport(cam, px[0], px[1], px[2], px[3]);
+        camSetUiViewport(cam, px[0], px[1], px[2], px[3]);
     }
     if (setGetInt("arrow", "pos_y", &v))
         y = (float)(((double)(unsigned)v - 200.0f) * 0.01f);
@@ -900,6 +903,7 @@ static void cockpitArrow3D(void)
     cam = s_arrowCam;
     if (!cam)
         return;
+    arrowCamSettings();             /* rebuild the viewport in the current logical UI canvas */
     if (d8VrWorld()) {              /* (modern VR: into the HUD's band under the screen, off the car; vr.h) */
         float vpY = cam->vpY;
         camSetViewport(cam, cam->vpX, vpY + VR_HUD_BAND * (float)g_screenH, cam->vpW, cam->vpH);
@@ -988,8 +992,10 @@ static int cockpitProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR 
              * class message 0x69 (0x405d00) and freed by 0x6a, which the rebuild does not send: interim, it is
              * made here at the first draw with 0x84's whole-screen viewport and freed with the address. Modern VR
              * draws the HUD into its own band (vr.h): no pass there. */
-            if (!s_cockCam && (s_cockCam = camCreate()) != NULL)
-                cockCamWindow();
+            if (!s_cockCam)
+                s_cockCam = camCreate();
+            if (s_cockCam)
+                cockCamWindow();     /* the viewport follows the fitted canvas after a resolution change */
             pass = s_cockCam && !d8VrWorld();
             if (pass) {
                 g_drvHudPass = 1;

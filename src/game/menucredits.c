@@ -154,7 +154,13 @@ int menuCreditsProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *se
                 c = (unsigned)fadeAlpha(s_logoTime) & 0xff;
                 c = c << 24 | c << 16 | c << 8 | c;
             }
-            r2dSprite(s_logoRect, s_logo, c, 4, NULL);
+            {
+                float r[4];
+                memcpy(r, s_logoRect, sizeof(r));
+                r[0] += r2dUiEdgeFractionX();
+                r[2] += r2dUiEdgeFractionX();
+                r2dSprite(r, s_logo, c, 4, NULL);
+            }
         }
         return 1;
     case GMP_NOTIFY:                            /* the back button */

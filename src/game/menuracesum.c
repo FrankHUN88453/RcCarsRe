@@ -306,7 +306,7 @@ static int showChoices(GMPGROUP *g)
     gmrEnumSelect(gmpGroupFind(g, GMR_ENM, RS_TRACK), gsGetTrack(), 0);
     if (mode == 1) {
         laps = gsGetLaps();
-        gmrEnumSelect(gmpGroupFind(g, GMR_ENM, RS_LAPS), laps == 5 ? 1 : laps == 7 ? 2 : 0, 0);
+        gmrEnumSelectValue(gmpGroupFind(g, GMR_ENM, RS_LAPS), laps, 0);
         a = gmpGroupFind(g, GMR_ENM, RS_SKILL);
         gmrEnumSelect(a, 0, 0);
         gmrEnumSelect(a, gsGetValue(), 0);
@@ -363,9 +363,13 @@ static int create(GMPGROUP *g)
     if (mode == 1) {
         a = member(g, GMR_ENM, RS_LAPS, 0x2006, 0.14375f, 0.44166666f, 0.55625f, 0.48333332f);
         gmrEnumSetup(a, 0xa090, NULL, 0.605f, 1);
-        gmrEnumAdd(a, (UINT_PTR)"3", 3);
-        gmrEnumAdd(a, (UINT_PTR)"5", 5);
-        gmrEnumAdd(a, (UINT_PTR)"7", 7);
+        {
+            char lapsText[4];
+            for (i = 1; i <= 99; i++) {
+                _snprintf(lapsText, sizeof(lapsText), "%d", i);
+                gmrEnumAdd(a, (UINT_PTR)lapsText, i);
+            }
+        }
         a = member(g, GMR_ENM, RS_SKILL, 0x2006, 0.14375f, 0.5f, 0.55625f, 0.54166667f);
         gmrEnumSetup(a, 0xa091, NULL, 0.605f, 1);
         gmrEnumAdd(a, 0xa093, 0);

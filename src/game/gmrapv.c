@@ -109,7 +109,7 @@ int gmrAnimPreviewProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR 
     case GMP_SET_RECT:              /* the camera's viewport follows the rectangle */
         if (param && d && d->cam) {
             r2dToScreen((const float *)param, px);
-            camSetViewport(d->cam, px[0], px[1], px[2] - px[0], px[3] - px[1]);
+            camSetUiViewport(d->cam, px[0], px[1], px[2] - px[0], px[3] - px[1]);
         }
         return 1;
     case 0x265:
@@ -122,7 +122,9 @@ int gmrAnimPreviewProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR 
         gmpGetColor(self);
         gmpGetRect(self, r);
         r2dToScreen(r, px);
-        rhwClearRect(1, 0, 0, (int)px[0], (int)px[1], (int)px[2], (int)px[3]);
+        camSetUiViewport(d->cam, px[0], px[1], px[2] - px[0], px[3] - px[1]);
+        rhwClearRect(1, 0, 0, (int)d->cam->vpX, (int)d->cam->vpY,
+                     (int)(d->cam->vpX + d->cam->vpW), (int)(d->cam->vpY + d->cam->vpH));
         drawInst(d->obj, d->cam);
         return 1;
     case 0x267:
@@ -152,7 +154,7 @@ int gmrApvSet(GMPADDR *a, R3DINST *obj, R3D_CAMERA *cam)
     if (cam) {
         gmpGetRect(a, r);
         r2dToScreen(r, px);
-        camSetViewport(cam, px[0], px[1], px[2] - px[0], px[3] - px[1]);
+        camSetUiViewport(cam, px[0], px[1], px[2] - px[0], px[3] - px[1]);
         camSetZn(cam, 0.01f);
     }
     turn(obj);

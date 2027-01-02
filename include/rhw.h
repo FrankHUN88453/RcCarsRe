@@ -109,11 +109,31 @@ int rhwSetGamma(float gamma);                               /* 0x46f5a0 */
 int rhwSetZRange(float zmin, float zmax);                   /* 0x46f570 (driver op 0x10) */
 int rhwSetFog(unsigned color, float start, float end, float density);    /* 0x46f510 (driver op 0xb) */
 
-/* 2D: rectangles in screen fractions (0..1) times the screen size (0x564840, 640 x 480 until the hardware runs) */
+/* 2D: rectangles in screen fractions (0..1) times the current logical UI size. Outside r2dUiBegin/End this is the
+ * physical render size; within that scope it is the fitted 4:3 canvas when Display/UiAspectFix is enabled. */
 extern int g_screenW, g_screenH;                            /* 0x564840, 0x564844 */
 int r2dInit(int w, int h);                                  /* 0x471310 */
 void r2dTerm(void);                                         /* 0x471340 */
 void r2dSetScreen(int w, int h);                            /* 0x471360 */
+/* Modern UI aspect fit: a centred 4:3 logical canvas for 2D UI, with the physical render size restored afterwards. */
+void r2dUiCanvas(int w, int h, int *canvasW, int *canvasH, int *offsetX, int *offsetY);
+int r2dUiBegin(void);
+void r2dUiEnd(void);
+/* Temporarily restore physical target dimensions for a draw pass that must span the full screen. */
+void r2dUiSuspendBegin(void);
+void r2dUiSuspendEnd(void);
+/* Physical render-target dimensions, including while a fitted logical UI canvas is active. */
+void r2dUiPhysicalSize(int *w, int *h);
+/* Fitted logical UI canvas dimensions, available even outside r2dUiBegin/End (for widget creation / hit tests). */
+void r2dUiLogicalSize(int *w, int *h);
+int r2dUiActive(void);
+int r2dUiOffsetX(void);
+int r2dUiOffsetY(void);
+/* Horizontal virtual edge inset as a fraction of the fitted UI canvas, limited by Display/UiEdgeAspect; also used
+ * to anchor race HUD widgets. */
+float r2dUiEdgeFractionX(void);
+float r2dUiScaleX(void);
+int r2dUiMapPoint(int x, int y, float *out);
 void r2dToScreen(const float *in, float *out);              /* 0x471380 */
 void r2dFromScreen(const float *in, float *out);            /* 0x4713c0 */
 int r2dPointInRect(const float *rect, const float *p);      /* 0x471420 */

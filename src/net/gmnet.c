@@ -502,6 +502,8 @@ int gmRaceNetLoadSession(void)
     cfgGetInt("Multiplayer", "maxUpgrCar3", &g_netSet.carOn[2][1]);
     cfgGetInt("Multiplayer", "maxLag", &g_netSet.maxLag);
     cfgGetInt("Multiplayer", "nLaps", &g_netSet.laps);
+    if (g_netSet.laps < 1 || g_netSet.laps > 99)
+        g_netSet.laps = 5;
     cfgGetInt("Multiplayer", "mapCode", &g_netSet.track);
     g_netSet.wait = 0;
     g_netSet.start = 0;
@@ -833,7 +835,7 @@ int gmRaceNetIsLoaded(int i)                /* @ 0x4a7f90 (H: the & 2 test; not 
 /* @ 0x4a7fb0 */
 int gmRaceNetSetLaps(int laps)
 {
-    if (laps < 0 || laps >= 8)
+    if (laps < 1 || laps > 99)
         return 0;
     g_netSet.laps = laps;
     gmRaceNetSendSession(netSessionGetActive());
@@ -1211,7 +1213,7 @@ static void readSession(NETSESSION *s)
         g_netSet.track = 0;
     if (g_netSet.bps < 0 || g_netSet.bps > 4)
         g_netSet.bps = 4;
-    if (g_netSet.laps < 1 || g_netSet.laps > 20)
+    if (g_netSet.laps < 1 || g_netSet.laps > 99)
         g_netSet.laps = 5;
 }
 

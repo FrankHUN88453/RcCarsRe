@@ -44,6 +44,8 @@ void camSetFovY(R3D_CAMERA *cam, float fovYDeg, float aspect);          /* 0x405
 void camSetFovX(R3D_CAMERA *cam, float fovXDeg, float aspect);          /* 0x405f70 */
 
 void camSetViewport(R3D_CAMERA *cam, float x, float y, float w, float h);
+/* A viewport whose rectangle was computed in the logical UI canvas (menu previews / HUD cameras). */
+void camSetUiViewport(R3D_CAMERA *cam, float x, float y, float w, float h);
 void camSetWindow(R3D_CAMERA *cam, float x, float y, float w, float h);
 void camSetZn(R3D_CAMERA *cam, float zn);
 void camSetZf(R3D_CAMERA *cam, float zf);

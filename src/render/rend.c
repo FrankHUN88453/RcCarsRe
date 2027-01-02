@@ -21,6 +21,7 @@
 #include "part.h"
 #include "d3d8emu.h"
 #include "modern.h"
+#include "rhw.h"
 
 #define SORT_MAX 0x4b0             /* 1200 */
 #define SORT_VERTS 20
@@ -92,6 +93,16 @@ void rendSetState(const RENDMAT *m)
  * x s, y' = ay + (y - ay) x s. With the scale 1 nothing is touched. */
 static int s_hudOn;
 static float s_hudAx, s_hudAy, s_hudS = 1.0f;
+static float s_hudDx, s_hudDy;
+static int s_uiAspectBypassDepth;
+
+void rendUiAspectBypass(int on)
+{
+    if (on)
+        s_uiAspectBypassDepth++;
+    else if (s_uiAspectBypassDepth > 0)
+        s_uiAspectBypassDepth--;
+}
 
 void rendHudScale(float ax, float ay, float s)
 {
@@ -99,6 +110,12 @@ void rendHudScale(float ax, float ay, float s)
     s_hudAx = ax;
     s_hudAy = ay;
     s_hudS = s;
+}
+
+void rendHudAnchorOffset(float dx, float dy)
+{
+    s_hudDx = dx;
+    s_hudDy = dy;
 }
 
 static void hudMove(RENDVERTEX *v)
@@ -110,38 +127,64 @@ static void hudMove(RENDVERTEX *v)
 /* @ 0x45bc50  m NULL: the current material. Blended and sorted polygons wait for rendFlushSorted. */
 int rendPoly(int n, const RENDVERTEX *v, const RENDMAT *m)
 {
-    RENDVERTEX hud[64];
-    int current = m == NULL;
+    RENDVERTEX local[64], *copy = NULL;
+    int current = m == NULL, copied = 0, i, result = 1;
     unsigned flags;
-    if (s_hudOn) {                  /* (not in the original: see above) */
-        int i;
-        if (n > 64)
-            n = 64;
-        memcpy(hud, v, (size_t)n * sizeof(RENDVERTEX));
-        for (i = 0; i < n; i++)
-            hudMove(&hud[i]);
-        v = hud;
-    }
+    if (n < 0 || !v)
+        return 0;
     if (current)
         m = &g_rendMat;
     flags = m->flags;
+    /* 2D vertices were built with g_screenW/H set to the fitted 4:3 canvas. Move them into that viewport only
+     * after the optional HudScale transform, so the scale's anchors are in the same logical pixel space. */
+    if (s_hudOn || s_hudDx != 0.0f || s_hudDy != 0.0f || ((flags & RENDF_SCREEN) && r2dUiActive() && !s_uiAspectBypassDepth)) {
+        copy = n <= (int)(sizeof(local) / sizeof(local[0])) ? local :
+               (RENDVERTEX *)malloc((size_t)n * sizeof(RENDVERTEX));
+        if (copy) {
+            memcpy(copy, v, (size_t)n * sizeof(RENDVERTEX));
+            copied = 1;
+            if (s_hudOn)
+                for (i = 0; i < n; i++)
+                    hudMove(&copy[i]);
+            if (s_hudDx != 0.0f || s_hudDy != 0.0f)
+                for (i = 0; i < n; i++) {
+                    copy[i].x += s_hudDx;
+                    copy[i].y += s_hudDy;
+                }
+            if ((flags & RENDF_SCREEN) && r2dUiActive() && !s_uiAspectBypassDepth) {
+                float ox = (float)r2dUiOffsetX(), oy = (float)r2dUiOffsetY();
+                for (i = 0; i < n; i++) {
+                    copy[i].x += ox;
+                    copy[i].y += oy;
+                }
+            }
+            v = copy;
+        }
+        /* On allocation failure, keep the original polygon intact rather than truncating it. */
+    }
     if ((flags & RENDF_BLEND) && (flags & RENDF_SORTED)) {
         SORTED *e;
         if (s_nSorted >= SORT_MAX) {
             logLevel(9, "rendRenderPolyCompat(): NTransp overflow\n");
+            if (copied && copy != local)
+                free(copy);
             return 0;
         }
         e = &s_sorted[s_nSorted++];
         e->n = n;
         memcpy(e->v, v, (size_t)(n < SORT_VERTS ? n : SORT_VERTS) * sizeof(RENDVERTEX));
         e->m = *m;
+        if (copied && copy != local)
+            free(copy);
         return 1;
     }
     if (!current && !(flags & 0x40000000))
         rendSetState(m);
     if (g_rendDrv.drawPoly)
-        return g_rendDrv.drawPoly(n, (RENDVERTEX *)v, current ? &g_rendMat : (RENDMAT *)m);
-    return 1;
+        result = g_rendDrv.drawPoly(n, (RENDVERTEX *)v, current ? &g_rendMat : (RENDMAT *)m);
+    if (copied && copy != local)
+        free(copy);
+    return result;
 }
 
 /* The second world list (0xa2f4a8 count, 0x83d3e8 entries of 0x6a4 bytes, at most 0x4b0): the two-layer world
@@ -372,16 +415,32 @@ int rendPolyToScreen(R3D_CAMERA *cam, int n, const RENDVERTEX *v, RENDVERTEX *ou
 /* @ 0x45c010  m NULL: the current material */
 int rendLine(RENDVERTEX *a, RENDVERTEX *b, const RENDMAT *m)
 {
+    int aspect;
     if (!g_rendDrv.drawLine)
         return 1;
     if (!m)
         m = &g_rendMat;
     else if (!(m->flags & 0x40000000))
         rendSetState(m);
-    if (s_hudOn) {                  /* (not in the original: [Display] HudScale, see rendPoly) */
+    aspect = (m->flags & RENDF_SCREEN) && r2dUiActive() && !s_uiAspectBypassDepth;
+    if (s_hudOn || s_hudDx != 0.0f || s_hudDy != 0.0f || aspect) {        /* (not in the original: HudScale and the centred UI canvas) */
         RENDVERTEX ha = *a, hb = *b;
-        hudMove(&ha);
-        hudMove(&hb);
+        if (s_hudOn) {
+            hudMove(&ha);
+            hudMove(&hb);
+        }
+        if (s_hudDx != 0.0f || s_hudDy != 0.0f) {
+            ha.x += s_hudDx;
+            hb.x += s_hudDx;
+            ha.y += s_hudDy;
+            hb.y += s_hudDy;
+        }
+        if (aspect) {
+            ha.x += (float)r2dUiOffsetX();
+            hb.x += (float)r2dUiOffsetX();
+            ha.y += (float)r2dUiOffsetY();
+            hb.y += (float)r2dUiOffsetY();
+        }
         g_rendDrv.drawLine(&ha, &hb, (RENDMAT *)m);
         return 1;
     }
@@ -432,6 +491,10 @@ static int lightsReset(void);
 /* @ 0x456fe0  (ends in a jump to 0x45a090) */
 void rendBeginFrame(void)
 {
+    s_hudOn = 0;
+    s_hudS = 1.0f;
+    s_hudDx = 0.0f;
+    s_hudDy = 0.0f;
     s_inFrame = 1;
     lightsReset();
 }

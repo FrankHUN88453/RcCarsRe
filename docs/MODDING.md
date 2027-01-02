@@ -53,6 +53,12 @@ statistics, all local to your PC. See [modding/LUA_SCRIPTING.en.md](modding/LUA_
 The game asks for its original file names; a mod may give the same file in another format under the same name with
 another extension, and the exe converts it:
 
+- **Racer portraits** (`FacesSys\` / `Faces\`): an existing `face1.tga` can be replaced by `face1.csi`,
+  `face1.png` or `face1.dds` in the same folder and with the same base name. PNG / DDS are decoded through the
+  texture-mod conversion path to an ARGB8888 portrait at their own resolution, with mip levels. The original TGA
+  name remains the face identifier used by AI profiles (`Face=face1.tga`). Keep the original portrait composition
+  (normally 1:2) for the same crop in the UI. New face names can still be added as TGA files; PNG / DDS are overrides
+  for an existing TGA entry.
 - **Textures** (the game asks for `name.csi`): `name.csi`, `name.png`, `name.dds`, or a high dynamic range
   `name.hdr` (Radiance) / `name.exr` (OpenEXR: ZIP, ZIPS, RLE or no compression; not PIZ / DWA) - e.g. an HDRI sky;
   the game brings its light into range by itself (automatic exposure).
@@ -116,9 +122,10 @@ threads). The textures are still uploaded one by one, in the original order. Mea
 against 2.5 s.
 
 Things that keep their meaning in pixels: the font pages (`Language\...` Smash fonts and the cockpit font) are cut
-into letter cells of a fixed pixel size, so a font page must keep the original's size and layout. Some pictures are
-also read pixel by pixel by the game's code (the levels' light maps, the racers' face pictures in `Faces` /
-`FacesSys`): for those, other sizes have not been tested; keep the original size to be safe.
+into letter cells of a fixed pixel size, so a font page must keep the original's size and layout. The racers' face
+pictures in `Faces` / `FacesSys` are not pixel-addressed: the rebuild used to reject anything other than 128 x 256
+in its own face loader. That restriction is removed; portraits can now be higher resolution (up to 16384 texels per
+side and 8 megapixels per picture).
 
 ## Load order
 

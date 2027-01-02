@@ -427,18 +427,33 @@ static float endWidth(void)
     return modernUiOriginal() ? (float)g_screenW * 0.16f : uiPx(102.4f);
 }
 
+/* Convert pixel rectangles from the fitted UI canvas to its normalized widget coordinates. The box is created
+ * outside GMP_RENDER, when g_screenW/H still describe the physical target rather than the fitted canvas. */
+static void boxRectToUi(const float *r, float *f, int w, int h)
+{
+    f[0] = r[0] / (float)w;
+    f[1] = r[1] / (float)h;
+    f[2] = r[2] / (float)w;
+    f[3] = r[3] / (float)h;
+}
+
 /* @ 0x4cc1a0  the text and the buttons in the middle of the screen (in pixels: 378 x 146) */
 static int boxInit(GMPGROUP *g, const MSGBOX *init)
 {
-    float cy = ((float)g_screenH - uiPx(146.0f)) * 0.5f + uiPx(146.0f), cx = ((float)g_screenW - uiPx(378.0f)) * 0.5f, r[4],
-          f[4];
+    float cy, cx, r[4], f[4];
+    int uiW, uiH;
     GMPADDR *a;
     MSGBOX *m;
+    r2dUiLogicalSize(&uiW, &uiH);
+    if (uiW <= 0 || uiH <= 0)
+        return 0;
+    cy = ((float)uiH - uiPx(146.0f)) * 0.5f + uiPx(146.0f);
+    cx = ((float)uiW - uiPx(378.0f)) * 0.5f;
     a = gmpGroupCreateMember(g, GMR_STT, 0x8fc, 6);
     if (!a)
         return 0;
     r[0] = cx, r[1] = cy - uiPx(146.0f), r[2] = cx + uiPx(378.0f), r[3] = cy - uiPx(64.0f);
-    r2dFromScreen(r, f);
+    boxRectToUi(r, f, uiW, uiH);
     gmpSetRect(a, f);
     gmrStaticSetStyle(a, g_fontSmash20, 0x110001, 0xffffffffu, 0);
     if (init->result)
@@ -450,9 +465,9 @@ static int boxInit(GMPGROUP *g, const MSGBOX *init)
     a = gmpGroupCreateMember(g, GMR_MBB, 0x8fd, 0x2006);
     if (!a)
         return 0;
-    r[0] = init->no ? cx + uiPx(42.0f) : ((float)g_screenW - uiPx(135.0f)) * 0.5f;
+    r[0] = init->no ? cx + uiPx(42.0f) : ((float)uiW - uiPx(135.0f)) * 0.5f;
     r[2] = r[0] + uiPx(135.0f);
-    r2dFromScreen(r, f);
+    boxRectToUi(r, f, uiW, uiH);
     gmpSetRect(a, f);
     boxButtonSet(a, init->yes, 1);
     if (init->no) {
@@ -461,7 +476,7 @@ static int boxInit(GMPGROUP *g, const MSGBOX *init)
             return 0;
         r[2] = (cx + uiPx(378.0f)) - uiPx(42.0f);
         r[0] = r[2] - uiPx(135.0f);
-        r2dFromScreen(r, f);
+        boxRectToUi(r, f, uiW, uiH);
         gmpSetRect(a, f);
         boxButtonSet(a, init->no, 0);
     }

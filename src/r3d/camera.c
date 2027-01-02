@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "r3d_camera.h"
+#include "rhw.h"
 
 void mtxMul(const float *a, const float *b, float *out);
 void mtxTranslate(float *m, float x, float y, float z, int mode);
@@ -139,6 +140,17 @@ void camSetViewport(R3D_CAMERA *cam, float x, float y, float w, float h)
     cam->vpH = h;
     cam->scaleX = w / cam->winW;
     cam->scaleY = h / cam->winH;
+}
+
+/* Only a viewport measured from the virtual UI canvas receives the pillarbox offset. Ordinary world cameras,
+ * reflection cubes, shadow cameras and other render targets always use their own physical viewport. */
+void camSetUiViewport(R3D_CAMERA *cam, float x, float y, float w, float h)
+{
+    if (r2dUiActive()) {
+        x += (float)r2dUiOffsetX();
+        y += (float)r2dUiOffsetY();
+    }
+    camSetViewport(cam, x, y, w, h);
 }
 
 /* @ 0x4060a0 */

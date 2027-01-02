@@ -40,7 +40,7 @@ typedef struct FONT {               /* 0xcf0 bytes in the original */
     FONTGLYPH glyph[256];           /* +0x0e8 */
     unsigned char defChar;          /* +0xce8 drawn for characters without a glyph (0: none) */
     unsigned short lineH, lineH2;   /* +0xcea bottom - top + 1, bottom - top2 + 1 */
-    TEXTURE *hd[4];                 /* modern (RcCarsRe.ini HdFont): the pages K times larger, same layout */
+    TEXTURE *hd[4];                 /* modern: this font object's regular/bold HdFont pages, K times larger */
     int hdK;                        /* modern: the K the HD pages were made at (0: none) */
 } FONT;
 
@@ -55,7 +55,7 @@ typedef struct FONTQUAD {           /* 0x2c bytes: a laid out glyph */
 FONT *fontCreate(unsigned flags, const char *name, int spacingProp, int spacingFixed, int lineGap, int spaceProp,
                  int cellW, int cellH, int p9, int p10, int top, int top2, int base, int bottom);   /* 0x46ffa0 */
 void fontFree(FONT *f);                                                         /* 0x470150 */
-int fontMakeHd(FONT *f);            /* modern: src\modern\hdfont.c */
+int fontMakeHd(FONT *f);            /* modern: HdFont for Smash20, HdFontBold for Smash26 */
 void fontFreeHd(FONT *f);
 int fontHdRefresh(FONT *f);         /* modern: the HD pages again when the UiScale factor asks for another K */
 int fontLoad(FONT *f, const char *texName, const char *chars, int fromTexture); /* 0x4701a0 */

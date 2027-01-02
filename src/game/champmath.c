@@ -37,19 +37,19 @@ int champLapRecord(PLAYER *p, int track, int car, float bestLap, const SYSTEMTIM
     return 1;
 }
 
-/* @ 0x4c5841  the part of 0x4c57c0 after its checks (in its order): the best race of this lap count
- * (PLAYERTRACK + 0x58 + laps * 0x2c; its parts from the car of the track's best lap, + 0x168: the original's
- * quirk), the totals, and in mode 5 the prize (prizes[place] + bonus, places 0 .. 2) onto the cash and the score,
- * the best place, the best prize (PLAYERTRACK + 0x2c, a float; 2e6 none; its parts also from the best lap's car)
- * and the champion (a win on track 9). The play time grows by the race time as well (0x4c5938).
- * laps must be 0 .. 19 (the original writes past races[19] for 20). Returns bit 0 a new best race, bit 1 the
- * champion; *prizeOut the prize. */
+/* @ 0x4c5841  the part of 0x4c57c0 after its checks (in its order): the best race of this lap count when the
+ * profile has a slot (PLAYERTRACK + 0x58 + laps * 0x2c, 0 .. 19; its parts from the car of the track's best lap,
+ * + 0x168: the original's quirk), the totals, and in mode 5 the prize (prizes[place] + bonus, places 0 .. 2) onto
+ * the cash and the score, the best place, the best prize (PLAYERTRACK + 0x2c, a float; 2e6 none) and the champion
+ * (a win on track 9). The play time grows by the race time as well (0x4c5938). For 20 .. 99 laps the fixed profile
+ * format has no per-lap-count slot, but still records the totals and all other applicable statistics. Returns bit 0
+ * a new best race, bit 1 the champion; *prizeOut the prize. */
 int champRaceRecord(PLAYER *p, int track, int laps, int mode, int car, float raceTime, int place, float odometer,
                     int bonus, const int *prizes, const SYSTEMTIME *st, int *prizeOut)
 {
     PLAYERTRACK *t = &p->tracks[track];
     int res = 0, prize = 0;
-    if (raceTime < t->races[laps].time) {
+    if (laps >= 0 && laps < 20 && raceTime < t->races[laps].time) {
         RACEREC *b = &t->races[laps];
         b->time = raceTime;
         stamp(b, p, car, t->best.value1, st);

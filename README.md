@@ -46,7 +46,9 @@ its own licence files). The original
   no refresh-rate cap (DXGI tearing)
 - The menus run at 60 fps and the intro videos at 30 fps; the race uses the player's frame limit
 - The first start defaults to 1920 x 1080 borderless (clamped to the monitor)
-- HD menu font, HUD fixes for wide screens
+- HD menu font with separate regular (`HdFont`, Smash20) and bold (`HdFontBold`, Smash26) faces; an empty
+  `HdFontBold` inherits the `HdFont` family and selects its bold weight
+- HUD fixes for wide screens
 - Screen-space ambient occlusion (SSAO), realtime point lights for lamps and lanterns
 - 1280 x 800 (Steam Deck) and any other resolution; menus and HUD scale with the window
 - Xbox, PlayStation 4 and DualSense controllers: rumble, DualSense adaptive triggers, a light bar that follows the

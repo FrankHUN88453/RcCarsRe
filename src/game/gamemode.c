@@ -2,7 +2,7 @@
 #include "rc_base.h"
 
 #define g_gameMode   ORIG(int, 0x149afb4)
-#define g_customLaps ORIG(int, 0x149af54)   /* user lap setting, 1-20 */
+#define g_customLaps ORIG(int, 0x149af54)   /* Quick Race / network: 1-99; other modes retain their original limits */
 
 enum {
     GM_NONE, GM_QUICK_RACE, GM_GHOST_USUAL, GM_GHOST_MULTICAR, GM_TRAINING, GM_CHAMPIONSHIP, GM_DEMO,

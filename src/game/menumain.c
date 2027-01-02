@@ -11,6 +11,7 @@
  * the original) reads "Mods" and opens the Mods screen (src\game\menumods.c); the attract-mode timer is kept, so
  * the demo race still comes after 180 s untouched. */
 #include <stdlib.h>
+#include <string.h>
 #include "gm.h"
 #include "gmp.h"
 #include "rhw.h"
@@ -732,7 +733,13 @@ int menuMainProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *self)
             unsigned c = (unsigned)(int)(s_logoTime * 510.0f) & 0xff;
             color = c << 24 | c << 16 | c << 8 | c;
         }
-        r2dSprite(s_logoRect, s_logo, color, 4, NULL);
+        {
+            float r[4];
+            memcpy(r, s_logoRect, sizeof(r));
+            r[0] += r2dUiEdgeFractionX();
+            r[2] += r2dUiEdgeFractionX();
+            r2dSprite(r, s_logo, color, 4, NULL);
+        }
         return 1;
     case 0x65:                                  /* the screen's name at the top left */
         gmrDrawTitle(0x2a30);

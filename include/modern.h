@@ -24,7 +24,8 @@ typedef struct MODERN {
     int mute;           /* command line -mute: no sound at all (effects, music, the intro videos' sound) */
     int fpsLimit;       /* FPS_ORIGINAL: the original timer (about 64 fps); FPS_NOLIMIT; else frames per second */
     int vsync;          /* -1 the game's VIDEO_VSync, 0 off, 1 on */
-    char hdFont[64];    /* the TrueType family of the menus' HD letters; "" the original pages */
+    char hdFont[64];    /* the regular TrueType family for Smash20; "" = the original pages */
+    char hdFontBold[64];/* the bold TrueType family for Smash26; empty inherits HdFont; "off" = original pages */
     int horPlus;        /* the race views keep the 4:3 picture's vertical field of view and widen with the view */
     int hideConstr;     /* an untextured level mesh named CONSTR* without the CONSTR flag is hidden (beach_1) */
     int ghostFix;       /* the ghost race: the Usual ghost starts empty (not with the start profile) and the
@@ -242,6 +243,8 @@ typedef struct MODERN {
     int texThreads;         /* [Graphics] TexThreads (added 2026-12-03, src\modern\texpar.c): 0 = auto (default, every
                              * logical processor) the mods' textures decoded on that many threads at a map's load;
                              * 1 = the original serial loading; 2 .. 65 a fixed count */
+    int uiAspectFix;        /* 1: centred 4:3 UI canvas, 0: stretch UI over the full render area */
+    float uiEdgeAspect;     /* 0: auto (physical aspect); otherwise cap edge-anchored menus, shot strips and race HUD */
     int menuFps;        /* (2027-01-02) MenuFpsLimit: the menus' and the pause's frames per second, 0 as in the race */
 } MODERN;
 
@@ -277,7 +280,7 @@ int modernScale(HWND hwnd, int pixels);
 int modernBorderless(void);
 void modernMonitorRect(RECT *r);
 void modernFitAspect(const RECT *area, int w, int h, RECT *out);
-/* UiScale=auto: g_modern.uiScale from the 2D render size w x h (nothing with a fixed UiScale) */
+/* UiScale=auto: g_modern.uiScale from the logical UI canvas (nothing with a fixed UiScale) */
 void modernUiScaleUpdate(int w, int h);
 /* 1 when the menus keep the original's sizes: a fixed UiScale of 1 (auto never, even where its factor is 1) */
 int modernUiOriginal(void);

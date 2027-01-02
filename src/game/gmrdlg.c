@@ -456,9 +456,9 @@ int gmrDialogProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *self
         break;
     case GMP_RENDER:
 #ifdef RC_NATIVE_RENDER
-        if (menu3dShowing()) {          /* (native renderer: a mod's 3D scene is behind the screen, menu3d.c: the background
-                                         * pictures see-through or left out as the mod says, the widgets as ever) */
+        if (menu3dShowing()) {          /* native 3D menu: full-width background, fitted-canvas widgets */
             unsigned back = (unsigned)(menu3dUi(0) * 255.0f + 0.5f), over = (unsigned)(menu3dUi(1) * 255.0f + 0.5f);
+            r2dUiSuspendBegin();        /* Podl_* and beams are full-bleed decorative layers, not 4:3 UI */
             if (back)
                 for (i = 0; i < 4; i++)
                     r2dSprite(s_back[i].rect, s_back[i].tex, back << 24 | 0xffffffu, back >= 255 ? 0 : 4, s_back[i].uv);
@@ -469,12 +469,17 @@ int gmrDialogProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *self
                 beamDraw(3, 500, 500);
                 beamDraw(4, 500, 500);
             }
+            r2dUiSuspendEnd();
             gmpGroupBroadcast(g, 0x265, NULL, 1, g->addr);
-            if (over)
+            if (over) {
+                r2dUiSuspendBegin();
                 for (i = 0; i < 4; i++)
                     r2dSprite(s_back[i].rect, s_back[i].tex, over << 24 | 0xffffffu, 4, s_back[i].uv);
+                r2dUiSuspendEnd();
+            }
         } else {
 #endif
+        r2dUiSuspendBegin();          /* full-screen menu background must fill the physical target */
         for (i = 0; i < 4; i++)
             r2dSprite(s_back[i].rect, s_back[i].tex, 0xffffffffu, 0, s_back[i].uv);
         beamDraw(2, 0, 500);
@@ -482,9 +487,12 @@ int gmrDialogProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *self
         beamDraw(0, 0, 1000);
         beamDraw(3, 500, 500);
         beamDraw(4, 500, 500);
+        r2dUiSuspendEnd();
         gmpGroupBroadcast(g, 0x265, NULL, 1, g->addr);
+        r2dUiSuspendBegin();
         for (i = 0; i < 4; i++)
             r2dSprite(s_back[i].rect, s_back[i].tex, 0xffffffffu, 4, s_back[i].uv);
+        r2dUiSuspendEnd();
 #ifdef RC_NATIVE_RENDER
         }
 #endif
@@ -494,8 +502,11 @@ int gmrDialogProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *self
                                                          * margin under the letters, so they end just above the
                                                          * edge, clear of the main menu's Race button; 2026-12-04,
                                                          * the user: it was half under that button) */
-            static const float r[4] = {0.008f, 0.95f, 0.5f, 1.004f};
-            float px[4];
+            static const float base[4] = {0.008f, 0.95f, 0.5f, 1.004f};
+            float r[4], px[4], edge = r2dUiEdgeFractionX();
+            memcpy(r, base, sizeof(r));
+            r[0] -= edge;
+            r[2] -= edge;
             r2dToScreen(r, px);
             fontDrawTextF(g_fontSmash20, "RcCarsRe v" RCRE_VERSION, px, 0x200001, 0x60ffffffu);
         }
@@ -558,7 +569,9 @@ int gmrRaceDialogProc(int msg, GMPADDR *from, void *param, void *user, GMPADDR *
             gmrDialogTimer(g, 0.5f, 0x267, NULL, 0x269, NULL);
         break;
     case GMP_RENDER:
-        r2dRect(full, 0x5f000000u, 4);
+        r2dUiSuspendBegin();
+        r2dRect(full, 0x5f000000u, 4);   /* pause dim is full-bleed; its widgets stay on the fitted 4:3 canvas */
+        r2dUiSuspendEnd();
         gmpGroupBroadcast(g, 0x265, NULL, 0, g->addr);
         break;
     case 0x267:
@@ -632,10 +645,21 @@ void gmrDialogLinkColor(GMPGROUP *g, int focus, int id)
  * default 0x2717, id buttonId; selectable when given) and an optional small back button at the bottom right */
 void gmrDialogHeader(GMPGROUP *g, UINT_PTR title, int titleId, UINT_PTR btn, int btnId, UINT_PTR back, int backId)
 {
-    static const float hdrRect[4] = {0.0f, 0.03f, 0.315f, 0.13666667f};
-    static const float btnRect[4] = {0.0f, 0.87333333f, 0.225f, 0.98f};
-    static const float backRect[4] = {0.83f, 0.90333333f, 1.0f, 0.97f};
+    static const float hdrBase[4] = {0.0f, 0.03f, 0.315f, 0.13666667f};
+    static const float btnBase[4] = {0.0f, 0.87333333f, 0.225f, 0.98f};
+    static const float backBase[4] = {0.83f, 0.90333333f, 1.0f, 0.97f};
+    float hdrRect[4], btnRect[4], backRect[4], edge = r2dUiEdgeFractionX(), sx = r2dUiScaleX();
     GMPADDR *a;
+    memcpy(hdrRect, hdrBase, sizeof(hdrRect));
+    memcpy(btnRect, btnBase, sizeof(btnRect));
+    memcpy(backRect, backBase, sizeof(backRect));
+    /* The header plate is stretched as a full-screen edge panel. The green action and back/quit controls only move. */
+    hdrRect[0] = hdrBase[0] * sx - edge;
+    hdrRect[2] = hdrBase[2] * sx - edge;
+    btnRect[0] -= edge;
+    btnRect[2] -= edge;
+    backRect[0] += edge;
+    backRect[2] += edge;
     if (title) {
         a = gmpGroupCreateMember(g, GMR_HDR, titleId, 6);
         gmpSetRect(a, hdrRect);
@@ -698,7 +722,15 @@ int gmrDialogButton(GMPGROUP *g, int slot, UINT_PTR text, int id, int selectable
     GMPADDR *a = gmpGroupCreateMember(g, GMR_BTN, id, selectable ? 0x2006 : 6);
     if (!a)
         return 0;
-    gmpSetRect(a, s_btnRect[slot]);
+    {
+        float r[4], edge = r2dUiEdgeFractionX(), sx = r2dUiScaleX();
+        memcpy(r, s_btnRect[slot], sizeof(r));
+        if (slot >= 0 && slot < 8) {
+            r[0] = r[0] * sx - edge;
+            r[2] = r[2] * sx - edge;  /* interpret both edges in full-screen fractions, then fit into the 4:3 canvas */
+        }
+        gmpSetRect(a, r);
+    }
     gmrButtonSetStyle(a, g_fontSmash20, 0, alt, radio, slot);
     gmrButtonSetText(a, text);
     gmrButtonSetIndex(a, slot, 0);
@@ -713,6 +745,11 @@ int gmrDialogButtonAt(GMPGROUP *g, int slot, const float *rect, UINT_PTR text, i
     if (!a)
         return 0;
     memcpy(r, rect, sizeof(r));
+    if (r[2] >= 0.999f) {
+        float edge = r2dUiEdgeFractionX(), sx = r2dUiScaleX();
+        r[0] = r[0] * sx - edge;
+        r[2] = r[2] * sx - edge;       /* custom main-menu / Lua menu rail entries follow the full-screen layout */
+    }
     gmpSetRect(a, r);
     gmrButtonSetStyle(a, g_fontSmash20, 0, 0, 0, slot > 7 ? 7 : slot);     /* (the look of the menu's own buttons) */
     gmrButtonSetText(a, text);

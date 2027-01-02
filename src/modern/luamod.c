@@ -5954,8 +5954,10 @@ void luaModsFrame(float dt)
     luaPagesFrame();                            /* apply script changes before the next input dispatch */
 }
 
-/* the HUD items of the frame: 800 x 600 virtual units stretched over the whole picture (the split screen's too; in
- * VR the HUD layer, as the frame rate display); the texts at the UI scale x HudScale x size */
+/* the HUD items of the frame: 800 x 600 virtual units over the physical screen (the split screen's too; in VR
+ * the HUD layer, as the frame rate display). gmwin suspends the fitted built-in UI canvas for this draw; the
+ * scripts' coordinates therefore keep spanning the full display on widescreen modes. Text size remains at the
+ * normal UI scale x HudScale x item size. */
 void luaModsDraw(void)
 {
     float sx = (float)g_screenW / 800.0f, sy = (float)g_screenH / 600.0f;

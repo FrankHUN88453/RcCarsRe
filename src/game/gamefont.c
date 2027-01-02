@@ -126,8 +126,8 @@ int gameFontsInit(void)
     if (!g_fontSmash26)
         return 0;
     if (loadPages(g_fontSmash20, "Smash20*.csi") && loadPages(g_fontSmash26, "Smash26*.csi")) {
-        fontMakeHd(g_fontSmash20);  /* modern: RcCarsRe.ini HdFont (off: the original pages) */
-        fontMakeHd(g_fontSmash26);
+        fontMakeHd(g_fontSmash20);  /* modern: HdFont, the original's regular/body face */
+        fontMakeHd(g_fontSmash26);  /* modern: HdFontBold, the original's bold/display face */
         return 1;
     }
     fontFree(g_fontSmash20);

@@ -115,6 +115,10 @@ void rendReflectPass(int on);       /* not in the original: the modern reflectio
 /* not in the original: [Display] HudScale; the polygons / lines of rendPoly / rendLine are moved towards the
  * anchor (pixels) by the scale; 1: off */
 void rendHudScale(float ax, float ay, float s);
+/* Move the current HUD component with its left / centre / right screen anchor into the physical viewport. */
+void rendHudAnchorOffset(float dx, float dy);
+/* A full-output 2D primitive (e.g. a pause dimmer) must cover the pillarbox bars too. */
+void rendUiAspectBypass(int on);
 
 int rendInit(int count);                                            /* 0x456ad0 */
 void rendTerm(void);                                                /* 0x456b30 */

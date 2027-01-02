@@ -53,6 +53,12 @@ i własne statystyki, wszystko tylko na twoim komputerze. Zob. [modding/LUA_SCRI
 Gra prosi o swoje oryginalne nazwy plików; mod może podać ten sam plik w innym formacie pod tą samą nazwą z innym
 rozszerzeniem, a exe go przekształci:
 
+- **Portrety kierowców** (`FacesSys\` / `Faces\`): istniejący `face1.tga` można zastąpić plikiem `face1.csi`,
+  `face1.png` lub `face1.dds` w tym samym folderze i pod tą samą nazwą bazową. PNG / DDS są dekodowane przez system
+  konwersji tekstur do ARGB8888 w ich własnej rozdzielczości, z poziomami mip. Oryginalna nazwa TGA pozostaje
+  identyfikatorem twarzy w konfiguracji AI (`Face=face1.tga`). Aby zachować ten sam kadr, zachowaj oryginalną
+  kompozycję portretu (zwykle proporcję 1:2). Nowe nazwy twarzy nadal można dodawać jako TGA; PNG / DDS zastępują
+  istniejące wpisy.
 - **Tekstury** (gra prosi o `nazwa.csi`): `nazwa.csi`, `nazwa.png`, `nazwa.dds` albo obraz HDR `nazwa.hdr`
   (Radiance) / `nazwa.exr` (OpenEXR: ZIP, ZIPS, RLE lub bez kompresji; nie PIZ / DWA) - np. niebo HDRI; gra sama
   dobiera jasność (automatyczna ekspozycja).
@@ -121,8 +127,9 @@ wobec 2,5 s.
 
 Co zachowuje znaczenie w pikselach: strony czcionek (czcionki Smash w `Language\...` i czcionka deski rozdzielczej)
 są cięte na komórki liter o stałym rozmiarze w pikselach, więc strona czcionki musi zachować rozmiar i układ
-oryginału. Niektóre obrazy kod gry czyta piksel po pikselu (mapy oświetlenia tras, portrety kierowców w `Faces` /
-`FacesSys`): dla nich inne rozmiary nie były testowane; dla bezpieczeństwa zachowaj oryginalny rozmiar.
+oryginału. Mapy oświetlenia tras są odczytywane piksel po pikselu. Portrety kierowców w `Faces` / `FacesSys` nie są
+adresowane pikselowo: przebudowany loader wcześniej odrzucał obrazy inne niż 128 x 256. To ograniczenie usunięto;
+portrety mogą mieć do 16384 tekseli na bok i 8 megapikseli na obraz.
 
 ## Kolejność wczytywania
 

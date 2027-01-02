@@ -162,6 +162,12 @@ static void enmRects(const GMRENUM *e, GMPADDR *self, float *whole, float *title
                      float *value, int full, int wide)
 {
     float r[4], inset, m, y0, y1;
+    int uiW, uiH;
+    r2dUiLogicalSize(&uiW, &uiH);
+    if (uiW <= 0)
+        uiW = g_screenW > 0 ? g_screenW : 1;
+    if (uiH <= 0)
+        uiH = g_screenH > 0 ? g_screenH : 1;
     gmpGetRect(self, r);
     gmrSlideOffset(r, e->alpha, e->slideDir, e->slideAngle, e->slideStart);
     if (whole)
@@ -174,13 +180,13 @@ static void enmRects(const GMRENUM *e, GMPADDR *self, float *whole, float *title
     inset = (r[2] - r[0]) * (1.0f - e->valueWidth) * 0.5f;
     r[0] += inset;
     r[2] -= inset;
-    m = ((r[3] - r[1]) - PX(32.0f) / (float)g_screenH) * 0.5f;
+    m = ((r[3] - r[1]) - PX(32.0f) / (float)uiH) * 0.5f;
     y0 = r[1] + m;
     y1 = r[3] - m;
     if (left) {
         left[0] = r[0];
         left[1] = full ? r[1] : y0;
-        left[2] = PX(32.0f) / (float)g_screenW + r[0];
+        left[2] = PX(32.0f) / (float)uiW + r[0];
         left[3] = full ? r[3] : y1;
         if (wide) {
             left[0] -= s_shiftL1;
@@ -188,7 +194,7 @@ static void enmRects(const GMRENUM *e, GMPADDR *self, float *whole, float *title
         }
     }
     if (right) {
-        right[0] = r[2] - PX(32.0f) / (float)g_screenW;
+        right[0] = r[2] - PX(32.0f) / (float)uiW;
         right[1] = full ? r[1] : y0;
         right[2] = r[2];
         right[3] = full ? r[3] : y1;
@@ -198,9 +204,9 @@ static void enmRects(const GMRENUM *e, GMPADDR *self, float *whole, float *title
         }
     }
     if (value) {
-        value[0] = PX(40.0f) / (float)g_screenW + r[0];
+        value[0] = PX(40.0f) / (float)uiW + r[0];
         value[1] = y0;
-        value[2] = r[2] - PX(40.0f) / (float)g_screenW;
+        value[2] = r[2] - PX(40.0f) / (float)uiW;
         value[3] = y1;
     }
 }

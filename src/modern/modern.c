@@ -7,8 +7,11 @@
  *   UiScale=auto        text (the fonts' scale factor, 1.0 in the original) and the menus' pixel-sized parts
  *                       (the message box, panels, marks, the HUD's pixel parts before HudScale) this many times
  *                       larger; a number 0.5 .. 8 is a fixed factor (1 = the original sizes); auto (the default
- *                       since 2026-11-15; before: 2) = min(width / 1280, height / 720) of the 2D render size,
- *                       recomputed whenever it changes (modernUiScaleUpdate from rhw.c r2dInit, gmrender.c)
+ *                       since 2026-11-15) = min(width / 1280, height / 720) of the logical UI canvas
+ *   UiAspectFix=1       keep menus and UI in a centred 4:3 canvas; edge-anchored race HUD parts move to the virtual
+ *                       edges selected by UiEdgeAspect; 0 = stretch the interface to the whole picture
+ *   UiEdgeAspect=auto   maximum aspect ratio used to spread edge-anchored menus, screenshot strips and race HUD: auto, 4:3, 16:9,
+ *                       21:9 or 32:9 (a fixed ratio also keeps ultrawide layouts from spreading too far)
  *   TexQual=0           the texture folders' quality in place of the game's Video/VIDEO_TexQual (0 high:
  *                       Textures.1 first, 1 medium, 2 low: Textures.3 first); -1 = the game's setting
  *   ShowFps=1           the frame rate and frame time at the top right (0 = off, the original)
@@ -20,9 +23,10 @@
  *                       time is measured to the microsecond (QueryPerformanceCounter) and kept as a float, with
  *                       the original's 51 % / 49 % smoothing and [0.0001, 0.2] s clamp.
  *   VSync=on            on / off: the swap waits for the monitor or not; game: the game's VIDEO_VSync
- *   HdFont=Impact       the menus' letters (Smash20 / Smash26) drawn from this installed TrueType family into
- *                       pages K times larger, fitted to the original letters' boxes with their shadow
- *                       (src\modern\hdfont.c); off: the original pixel pages
+ *   HdFont=Impact       the regular menu letters (Smash20) drawn from this installed TrueType family into pages
+ *                       K times larger; off: the original pixel pages
+ *   HdFontBold=         the bold menu letters (Smash26); an installed TrueType family, empty = HdFont; off = original
+ *                       pixel pages (src\modern\hdfont.c); both keep the original glyph boxes and shadows
  *   HorPlus=1           the race views' field of view: 1 keeps the vertical angle of the original's picture (80
  *                       degrees wide at 4:3, 64.4 degrees high) and lets the width follow the view's shape; 0: the
  *                       original, the 4:3 picture stretched over the view whatever its shape (src\game\carcam.c)
@@ -361,6 +365,26 @@ static int iniMissing(const char *path)
     return f == NULL;
 }
 
+/* UiEdgeAspect: auto follows the physical display; a fixed ratio caps how far menu pieces, screenshot strips and
+ * edge-anchored race HUD parts spread beyond the fitted 4:3 canvas. Values below 4:3 are treated as 4:3; numeric
+ * ratios are also accepted. */
+static float uiEdgeAspectValue(const char *value)
+{
+    float aspect;
+    if (!value || !value[0] || !_stricmp(value, "auto"))
+        return 0.0f;
+    if (!_stricmp(value, "4:3"))
+        return 4.0f / 3.0f;
+    if (!_stricmp(value, "16:9"))
+        return 16.0f / 9.0f;
+    if (!_stricmp(value, "21:9"))
+        return 21.0f / 9.0f;
+    if (!_stricmp(value, "32:9"))
+        return 32.0f / 9.0f;
+    aspect = (float)atof(value);
+    return aspect >= 1.0f && aspect <= 4.0f ? aspect : 0.0f;
+}
+
 void modernLoad(void)
 {
     char path[MAX_PATH], mode[32], scale[32], *slash;
@@ -388,6 +412,10 @@ void modernLoad(void)
         if (!(g_modern.uiScale >= 0.5f && g_modern.uiScale <= 8.0f))
             g_modern.uiScale = 1.0f;
     }
+    GetPrivateProfileStringA("Modern", "UiAspectFix", "1", scale, sizeof(scale), path);
+    g_modern.uiAspectFix = atoi(scale) != 0;
+    GetPrivateProfileStringA("Modern", "UiEdgeAspect", "auto", scale, sizeof(scale), path);
+    g_modern.uiEdgeAspect = uiEdgeAspectValue(scale);
     GetPrivateProfileStringA("Modern", "TexQual", "", scale, sizeof(scale), path);
     if (!scale[0]) {                /* added 2026-11-11: the best textures (asked for: the car looked blurry) */
         lstrcpyA(scale, "0");
@@ -456,6 +484,8 @@ void modernLoad(void)
     }
     if (!_stricmp(g_modern.hdFont, "off"))
         g_modern.hdFont[0] = 0;
+    /* Empty deliberately stays empty: the bold face inherits HdFont dynamically if the user later changes it. */
+    GetPrivateProfileStringA("Modern", "HdFontBold", "", g_modern.hdFontBold, sizeof(g_modern.hdFontBold), path);
     GetPrivateProfileStringA("Modern", "HorPlus", "", scale, sizeof(scale), path);
     if (!scale[0]) {                /* added 2026-11-14 with the original's race camera (R2) */
         lstrcpyA(scale, "1");
@@ -1480,12 +1510,27 @@ int modernSaveMods(int mods, const char *order, const char *disabled)
  * (rend.c rendHudScale); nothing with the scale 1 */
 void hudScaleBegin(float anchorX, float anchorY)
 {
+    /* The HUD keeps the fitted canvas' 4:3 geometry. Edge-anchored parts follow the virtual edge selected by
+     * UiEdgeAspect, not necessarily the physical edge: on a 32:9 display capped at 16:9 they stop at the same
+     * positions as on a 16:9 display. r2dUiEdgeFractionX is relative to the logical canvas, so convert it to
+     * pixels here; rend.c adds the physical 4:3 viewport offset afterwards. A centred item does not move. */
+    {
+        float edgeY = anchorY;
+        float edgeOffsetX = r2dUiEdgeFractionX() * (float)g_screenW;
+        if (edgeY < 0.0f)
+            edgeY = 0.0f;
+        else if (edgeY > 1.0f)
+            edgeY = 1.0f;
+        rendHudAnchorOffset((anchorX * 2.0f - 1.0f) * edgeOffsetX,
+                           (edgeY * 2.0f - 1.0f) * (float)r2dUiOffsetY());
+    }
     if (g_modern.hudScale != 1.0f && g_modern.hudScale > 0.0f)
         rendHudScale(anchorX * (float)g_screenW, anchorY * (float)g_screenH, g_modern.hudScale);
 }
 
 void hudScaleEnd(void)
 {
+    rendHudAnchorOffset(0.0f, 0.0f);
     rendHudScale(0.0f, 0.0f, 1.0f);
 }
 
@@ -1505,15 +1550,16 @@ void hudScaleRect(float anchorX, float anchorY, float *x, float *y, float *w, fl
  * mode's start) and gmrender.c loadStep state 5 (the hardware's start / reset after a mode change, before message
  * 0x84 tells the screens the new size). Not from the VR eyes' temporary r2dSetScreen (gmscene.c drawViewVr): the
  * menus and the HUD are drawn at the desktop's size in VR too (its virtual screen / HUD quad show that picture), so
- * the desktop's factor stays (and the log is not flooded twice an eye). min(w / 1280, h / 720): 1 at
- * 1280 x 720, 1.5 at 1920 x 1080, 2 at 2560 x 1440 (the factor the menus were tuned at); the smaller of the two so a
- * narrow picture (4:3, 5:4) gets the width's factor - the menus' widgets are fractions of the screen's width, the
- * texts in them pixels - and a very wide one the height's. A fixed UiScale is left alone. */
+ * the desktop's factor stays (and the log is not flooded twice an eye). With UiAspectFix, use the fitted 4:3
+ * canvas dimensions, not the physical widescreen backbuffer; this keeps pixel-sized text in the same proportion as
+ * the menu geometry. A fixed UiScale is left alone. */
 void modernUiScaleUpdate(int w, int h)
 {
     float s, sh;
     if (!g_modern.uiScaleAuto || w <= 0 || h <= 0)
         return;
+    if (g_modern.uiAspectFix && !g_modern.vr)
+        r2dUiCanvas(w, h, &w, &h, NULL, NULL);
     s = (float)w / 1280.0f;
     sh = (float)h / 720.0f;
     if (sh < s)

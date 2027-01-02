@@ -53,6 +53,12 @@ fénysáv és saját statisztikák, mind csak a saját gépeden. Lásd: [modding
 A játék az eredeti fájlneveket kéri. Egy mod ugyanazt a fájlt ugyanazon a néven, de más kiterjesztéssel, más
 formátumban is adhatja, és az exe átalakítja:
 
+- **Versenyzőportrék** (`FacesSys\` / `Faces\`): egy meglévő `face1.tga` lecserélhető ugyanabban a mappában,
+  azonos alapnévvel megadott `face1.csi`, `face1.png` vagy `face1.dds` fájlra. A PNG / DDS képeket a textúra-konverter
+  ARGB8888 formátumba dekódolja, saját felbontásukkal és mip-szintekkel. Az eredeti TGA-név marad az AI-beállításokban
+  használt arcazonosító (`Face=face1.tga`). Az eredeti képkivágás megtartásához őrizd meg az eredeti portré
+  kompozícióját (általában 1:2 arány). Új arcnevek továbbra is TGA-fájlként adhatók hozzá; a PNG / DDS meglévő
+  bejegyzést helyettesít.
 - **Textúrák** (a játék a `név.csi` fájlt kéri): `név.csi`, `név.png`, `név.dds`, vagy nagy dinamikatartományú
   `név.hdr` (Radiance) / `név.exr` (OpenEXR: ZIP, ZIPS, RLE vagy tömörítés nélkül; PIZ / DWA nem) - pl. HDRI égbolt;
   a fényerőt a játék magától hozza tartományba (automatikus expozíció).
@@ -126,9 +132,9 @@ szálon). A textúrák feltöltése továbbra is egyenként, az eredeti sorrendb
 
 Amik pixelben tartják a jelentésüket: a betűtípus-lapokat (`Language\...` Smash betűtípusok és a műszerfal
 betűtípusa) a játék rögzített pixelméretű betűcellákra vágja, ezért egy betűtípus-lapnak meg kell tartania az eredeti
-méretét és elrendezését. Néhány képet a játék kódja pixelenként olvas (a pályák fénytérképei, a versenyzők arcképei a
-`Faces` / `FacesSys` mappákban): ezeknél más méreteket nem teszteltünk; a biztonság kedvéért tartsd meg az eredeti
-méretet.
+méretét és elrendezését. A pályák fénytérképeit a játék kódja pixelenként olvassa. A `Faces` / `FacesSys` mappákban
+lévő versenyzőportrék nem pixelcímzettek: az újraépített betöltő korábban elutasította a 128 x 256-tól eltérő képeket.
+Ez a korlátozás megszűnt; a portrék oldalanként 16384 texel és képenként 8 megapixel méretig használhatók.
 
 ## Betöltési sorrend
 
